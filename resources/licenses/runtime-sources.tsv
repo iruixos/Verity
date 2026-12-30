@@ -1,0 +1,8 @@
+Component	Source version	Path	Bytes	SHA256	URL
+fuse	3.15.0	runtime/fuse-3.15.0.tar.xz	4589124	70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0	https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz
+mimalloc	2.1.7	runtime/mimalloc-2.1.7.tar.gz	1181422	0eed39319f139afde8515010ff59baf24de9e47ea316a315398e8027d198202d	https://codeload.github.com/microsoft/mimalloc/tar.gz/refs/tags/v2.1.7
+musl	1.2.5	runtime/musl-1.2.5.tar.gz	1080786	a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4	https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz
+squashfuse	0.5.2	runtime/squashfuse-0.5.2.tar.gz	75404	db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3	https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz
+type2-runtime	fedfad51acc2860b2916a1eef32ba4a500ff31ef	runtime/type2-runtime-fedfad5.tar.gz	31104	21b78d2be9c81347880f0c8cb85cda890dc3d05c148e606f174acebb68aa364c	https://codeload.github.com/AppImage/type2-runtime/tar.gz/fedfad5
+zlib	1.3.2	runtime/zlib-1.3.2.tar.gz	1502830	bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16	https://zlib.net/fossils/zlib-1.3.2.tar.gz
+zstd	1.5.6	runtime/zstd-1.5.6.tar.gz	2425452	30f35f71c1203369dc979ecde0400ffea93c27391bfd2ac5a9715d2173d92ff7	https://codeload.github.com/facebook/zstd/tar.gz/refs/tags/v1.5.6

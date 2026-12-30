@@ -1,0 +1,70 @@
+[
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813204534,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-1\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta1-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"bba8296d52ea14bab78b43aea2973359de314a2984f8fd5c74638d1582a22fc8\",\n      \"size\": 41908782\n    }\n  ],\n  \"version\": \"1.1.0beta1\"\n}\n",
+    "signature": "35298b47894df3a4989444999c70157ab7cffdabb3538ce13145b2aefe193cc8b5f9b80ec4ae137b17fec04e6ed62bff6a8dfeb59b7fb9166031298a1b3f4a03"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813254381,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-10\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta10-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"3f5c74be1069147eeb05c5bd90f090cc8ea785b0c420c6522c08c7ecdd69ef8b\",\n      \"size\": 46369326\n    }\n  ],\n  \"version\": \"1.1.0beta10\"\n}\n",
+    "signature": "9ee9fea584c2447471b74c71cdabe26ccf67d6796169276b5ae70febabea17fbaefcb6909143492974d059c368c17eeb763287b814cb79cf85812c026980310c"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813271525,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-11\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta11-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"7f1c0bc82731b7ee7e6c85414b4684524f7073234ddae67c698295931801b3d1\",\n      \"size\": 48773678\n    }\n  ],\n  \"version\": \"1.1.0beta11\"\n}\n",
+    "signature": "9309c228e79bf82d14de468562b856bbfcc02568b3c882d2b1dcc348c2d7c0a7852f71de65be1115f662bdc7142624e2df1a81dcb00820cc34efc4c3909bb50f"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813208413,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-2\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta2-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"a7a030bc76c6c0d11d2e24e54a8a53f36450833b4af4d293b304a58cfb05c1fc\",\n      \"size\": 42056238\n    }\n  ],\n  \"version\": \"1.1.0beta2\"\n}\n",
+    "signature": "b30b2d7343d59073e754b83479eb6e53765d3bc9848a6c1b12ba44cbf7f90b0734464965a01881267226b923bf8292e7eabc94875268b9ab75f04d2872919b07"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813209824,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-3\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta3-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"aa91041a746d054e2f6a06a57346f4a73fea52212b1d9e13a2b9ce32bfe695e8\",\n      \"size\": 42043950\n    }\n  ],\n  \"version\": \"1.1.0beta3\"\n}\n",
+    "signature": "56ce3c87f3c9e9462389a10f8eac32f0fa92264a02451add15456742656f7d6e0498498723f0d71ea0e9625b60dd27b81ac9341cb14f8babd8b67a614833b90a"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813212250,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-4\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta4-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"b44791686eedc84ca1bfb8f149568013635b687d4d423096bd466bc6634f681d\",\n      \"size\": 42080814\n    }\n  ],\n  \"version\": \"1.1.0beta4\"\n}\n",
+    "signature": "33474344408380257fada5080e5c6531929a9d5a739d70908ca16d5e495c767faba46bf16de9233fc90494a30c44b33114bc4e7dc2cdabbc47e6a9003e2ff208"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813238843,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-5\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta5-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"7b8012a056da17ef0c70e78903177229a9843c7f5763a1b3700f5630c84fb5f4\",\n      \"size\": 42162734\n    }\n  ],\n  \"version\": \"1.1.0beta5\"\n}\n",
+    "signature": "47517e7c78f2019a987857dafcbe7369de367b9aa6e104f8c35991c61e24bf6c301583994f4be44c86a41448de8b49cf933e76ba4b60a113363f3a68f21b5600"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813242756,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-6\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta6-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"01a3b1920e284acc592073d4c97e7844cfdb572517ca654c4a78212d0f659320\",\n      \"size\": 44730926\n    }\n  ],\n  \"version\": \"1.1.0beta6\"\n}\n",
+    "signature": "1475c473b005048feae8638d210b12649959a025315594fd441581f72c7e90bef6f22e427d6cdc7b84507be916aeda32f6cf9264bf9963fe30e7b6b617ee290b"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813245799,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-7\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta7-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"58abfd5794ccfee0ccfc0a5d5b6e15d382fd80597419d1763e6d54a46b37c37d\",\n      \"size\": 45660718\n    }\n  ],\n  \"version\": \"1.1.0beta7\"\n}\n",
+    "signature": "2c0987ef31d57cbe4623bfaac9124a0c460232b02945b33aa5a1e0187d538153301f8e97c4e4b58d16f522aa62d67f4c34389dc3ae901824e2fcb6c6b24a980b"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813248570,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-8\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta8-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"d7994f778269444c20ac18adecf7f95314741b2275faa8cb748e87504c9e22f0\",\n      \"size\": 46377518\n    }\n  ],\n  \"version\": \"1.1.0beta8\"\n}\n",
+    "signature": "973ca9d701d71f68ca0589405c352716783edf5538bf356730264034230a9e4a564ec7eb8cf4c67f132d4db4d919f2c70e173559caa7b418a26ed7ccd96ff200"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813251747,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"beta-1.1.0-9\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0beta9-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"34c7faa3d3b3f02789826be879818cdcdfa2166f5d5f45d78f2af7b07064c0ca\",\n      \"size\": 46381614\n    }\n  ],\n  \"version\": \"1.1.0beta9\"\n}\n",
+    "signature": "a887aa9f7a83da1d40ad600b7737397d0079b6a386ac91419a66078c3553d68265d3cef8aa76a57704d497d3871abfe16af2dcde043e8113a6841914e162c405"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"stable\",\n  \"expires\": 1813160956,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-1.0.0\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.0.0-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"16262c6155e77d10e5bfd074e45a42b785c191b3c888019a776a14868d98777a\",\n      \"size\": 41593390\n    }\n  ],\n  \"version\": \"1.0.0\"\n}\n",
+    "signature": "070ac906330f44b268b995d721a69dcba09e46c8b6282937514da9896e15dfe82cca1e4ef88750013ba7c94db6c818aa62aadb02b8cc5af017bd1f759f294006"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"stable\",\n  \"expires\": 1813643624,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-1.1.0\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0-x86_64-r2.AppImage\",\n      \"revision\": 2,\n      \"sha256\": \"b052960136063f01d9f597ebd7dd03c895e24e7b268a39f220b4ab350a8f773e\",\n      \"size\": 48740910\n    }\n  ],\n  \"version\": \"1.1.0\"\n}\n",
+    "signature": "aa9c595771f4036804db24b3c8efd1a5a8f563a65ccf94e6ffd8c39149436fa93eb148210d1055c36edf4197e1e31a8e766db858791708a117fbe8b7c36f580f"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813276268,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-1.1.0-rc1\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0rc1-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"b76c00d8bf1e1b2787093457532ddc40acee7d2374918cc684eebb2700cad7ac\",\n      \"size\": 48773678\n    }\n  ],\n  \"version\": \"1.1.0rc1\"\n}\n",
+    "signature": "c5db5c591070e5117579f526a5da1c80de34984fefe218e1076ef11452ecdfba0e8918aed37fd8eddd55747d04c35dea70354194c0ad5b8e1567b6c2dd0b7d06"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813286108,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-1.1.0-rc1-r2\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0rc1-x86_64-r2.AppImage\",\n      \"revision\": 2,\n      \"sha256\": \"2fae9878176eec9d26150dc6510417980c44fcffcb78919e7c9fd5108f5685a9\",\n      \"size\": 48757294\n    }\n  ],\n  \"version\": \"1.1.0rc1\"\n}\n",
+    "signature": "8203d591a5658af2e65f10682a53e84983a8d27f051b65dbcf5d830954d89a548412a01d4fb226c9fbff58cdb10deea4ea8d8cafa0568385f98f02497ecef90e"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"preview\",\n  \"expires\": 1813337683,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-1.1.0-rc1-r3\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.0rc1-x86_64-r3.AppImage\",\n      \"revision\": 3,\n      \"sha256\": \"ef48a23d4604bf37c1fb996b17ccf48e8e6e841501dda82bdcbcef0b8908b227\",\n      \"size\": 48683566\n    }\n  ],\n  \"version\": \"1.1.0rc1\"\n}\n",
+    "signature": "7c22cfb496a34d5d546ed5dd0d55c9dcc47ddb47aa4ae638647621ae9bb1cc64e128860f116f8d3b023cdc3b31fd18b62ffccb0877664fb061a80877a8fbba0e"
+  },
+  {
+    "raw": "{\n  \"app\": \"DiskLens\",\n  \"channel\": \"stable\",\n  \"expires\": 1814129242,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-1.1.1\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"DiskLens-1.1.1-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"a8582e2ea114aafe06c191784e20c27f465646c2236956ca7de83e653b62aea7\",\n      \"size\": 48941614\n    }\n  ],\n  \"version\": \"1.1.1\"\n}\n",
+    "signature": "35b9b2cbfc837aaf8abb8fbd783eecd29c184a9757bed6c1da66a2290629ac231304f9265e959b2f60599db56bdc9f00695b5e31b85890eab88562f94fa60706"
+  }
+]

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Verity</title>
+  <desc>Two angular strokes form a V and checkmark in a magenta to orange gradient.</desc>
+  <defs>
+    <linearGradient id="verity" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ef2996"/>
+      <stop offset="100%" stop-color="#ff963f"/>
+    </linearGradient>
+  </defs>
+  <path d="M14 22 L39 79 L49 57 L33 22 Z" fill="url(#verity)"/>
+  <path d="M45 44 L57 56 L82 18 L94 18 L59 80 L51 65 Z" fill="url(#verity)"/>
+</svg>

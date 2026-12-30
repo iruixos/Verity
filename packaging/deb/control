@@ -1,0 +1,13 @@
+Package: verity
+Version: @VERSION@-1
+Architecture: amd64
+Section: utils
+Priority: optional
+Maintainer: iruixos
+Homepage: https://iruixos.com
+Depends: libc6 (>= 2.34), libstdc++6 (>= 6), libgcc-s1, libqt6core6t64 (>= 6.4) | libqt6core6 (>= 6.4), libqt6dbus6t64 (>= 6.4) | libqt6dbus6 (>= 6.4), libqt6gui6t64 (>= 6.4) | libqt6gui6 (>= 6.4), libqt6network6t64 (>= 6.4) | libqt6network6 (>= 6.4), libqt6widgets6t64 (>= 6.4) | libqt6widgets6 (>= 6.4), libqt6svg6 (>= 6.4), qt6-qpa-plugins, libwayland-client0 (>= 1.20), libxcb1, xdg-utils, hicolor-icon-theme
+Recommends: qt6-wayland
+Installed-Size: @KIB@
+Description: Tray utility for iruixos application releases
+ Monitor public releases and review compatible AppImage installations
+ and updates. System packages stay under package-manager control.

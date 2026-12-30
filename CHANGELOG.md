@@ -1,0 +1,21 @@
+# Verity 0.1.0
+
+Initial Linux release for x86-64.
+
+- Open the quick panel from the tray or application launcher. Review all installations in the manager.
+- Follow LinkWatch, Vocum, DiskLens and Verity on GitHub. Choose Stable or opt into pre-releases for each app.
+- Review new installations and individual or batch updates for compatible AppImages. Verity checks the publisher signature, download size, SHA-256 and embedded identity.
+- Hand eligible updates and version changes to the audited Gear Lever build. Leave native packages with their manager. Verity tracks its own releases without replacing itself.
+- Detect running applications, request their existing window on repeat launch and restore Launch when they exit.
+- Keep an external installation or move to a compatible Verity copy using the existing profile. Review the original’s removal as a separate action.
+- Distinguish an unlinked Gear Lever record, a moved image, another login target and an unpublished feed.
+- Review a moved AppImage’s login shortcut, switch it to the running copy or turn startup off. Dismiss a login notice for the current session.
+- Select an edition directly from its card. Review windows fit the selected content and Quit stays compact. Tray hints stay inside the panel.
+- Compare duplicates of all four apps. Track one location or restore all copies without removing files.
+- Place the compact panel near the tray on supported Wayland and X11 desktops. Set each window's scale independently from 100% to 200%.
+- Locate the Plasma tray on direct launch. Jump to Settings sections, find each app by its icon and keep keyboard focus and scroll position after saving.
+- See cached results offline, snooze reminders, view local history and opt into startup at login.
+- Link per-app update settings, share schedules and pause checks for one app or the whole suite. Choose a timed pause or resume manually.
+- Review exact versions, including selected releases before built-in updaters. Keep a copy on hold even after downgrading.
+- Add or remove a verified AppImage shortcut from Settings. Reopen the panel from the launcher when a desktop has no tray.
+- Choose a light, dark or system appearance. The animated iruixos box in About links to the website and respects reduced motion.

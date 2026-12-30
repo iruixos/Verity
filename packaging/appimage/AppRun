@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH LD_PRELOAD
+export LD_LIBRARY_PATH="$here/usr/lib"
+exec "$here/usr/bin/verity" "$@"

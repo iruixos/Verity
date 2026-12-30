@@ -1,0 +1,21 @@
+[package]
+name = "verity"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+verity-core = { path = "../core" }
+cxx = "1"
+cxx-qt = "0.10"
+serde_json = "1"
+[build-dependencies]
+cxx-qt-build = "0.10"
+cc = "1"
+qt-build-utils = "0.10"
+
+[features]
+ui-tests = []

@@ -1,0 +1,39 @@
+# Local source package. Keep the matching, verified tarball beside this file.
+pkgname=verity
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Tray utility for iruixos application releases'
+arch=('x86_64')
+url='https://iruixos.com'
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'qt6-base>=6.4' 'qt6-svg' 'wayland' 'libxcb' 'hicolor-icon-theme' 'xdg-utils')
+makedepends=('rust>=1.90' 'python' 'pkgconf' 'wayland-protocols' 'lld')
+options=('!lto' '!debug')
+source=("verity-$pkgver.tar.gz")
+sha256sums=('@SHA256@')
+
+prepare() {
+    cd "$srcdir/$pkgname-$pkgver"
+    cargo fetch --locked --target x86_64-unknown-linux-gnu
+}
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver"
+    export CARGO_TARGET_DIR="$srcdir/target"
+    export CXXFLAGS="-O2 -fstack-protector-strong -fPIC -march=x86-64 -mtune=generic"
+    export CFLAGS="$CXXFLAGS"
+    export RUSTFLAGS="-C target-cpu=x86-64 -C link-arg=-fuse-ld=lld"
+    cargo build --frozen --release -p verity
+}
+
+check() {
+    cd "$srcdir/$pkgname-$pkgver"
+    export CARGO_TARGET_DIR="$srcdir/target"
+    cargo test --frozen -p verity-core
+    "$CARGO_TARGET_DIR/release/verity" --version
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    python3 -IB tools/stage.py --binary "$srcdir/target/release/verity" --destdir "$pkgdir"
+}

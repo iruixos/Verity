@@ -1,0 +1,488 @@
+#include "shell.h"
+#include <QDateTime>
+#include <QFile>
+#include <QFontInfo>
+#include <QListView>
+#include <QPainter>
+#include <QRegularExpression>
+#include <QScreen>
+#include <QScrollBar>
+#include <QStyle>
+#include <QStyleHints>
+#include <QStyledItemDelegate>
+#include <QSvgRenderer>
+#include <QTextEdit>
+#include <QWheelEvent>
+
+namespace ui {
+static bool darkMode = true;
+static const Colors graphite = {
+    "#101014", "#19191e", "#1e1e24", "#27272e", "#35353e", "#f5f5f5", "#aaaab6",
+    "#ff927b", "#69daa4", "#f6c877", "#ff848d", "#34232e", "#ff963f"};
+static const Colors paper = {
+    "#f6f6f8", "#ffffff", "#f8f8fa", "#ececf1", "#dbdbe3", "#22222b", "#5e5e6d",
+    "#a52c60", "#136e45", "#825308", "#b52439", "#f9e9ef", "#aa265c"};
+const Colors &colors() { return darkMode ? graphite : paper; }
+bool isDark() { return darkMode; }
+qreal textScale() {
+  static const qreal factor =
+      qBound(1., QFontInfo(QApplication::font()).pixelSize() / 14., 1.55);
+  return factor;
+}
+int zoom = 100;
+int px(int logical) { return qRound(logical * zoom / 100.); }
+
+// Qt and the compositor already handle device scaling. Apply the user's
+// additional zoom only to this window, including its menus and focus rings.
+void styleWindow(QWidget *window) {
+  QString scaled;
+  // A dialog opened from a magnified panel still uses manager zoom.
+  // Override the parent's stylesheet even when the manager is at 100%.
+  if (zoom == 100 && window->parentWidget() &&
+      !window->parentWidget()->styleSheet().isEmpty())
+    scaled = qApp->styleSheet();
+  if (zoom != 100) {
+    const QString base = qApp->styleSheet();
+    static const QRegularExpression pixels(R"((\d+)px)");
+    auto matches = pixels.globalMatch(base);
+    qsizetype from = 0;
+    while (matches.hasNext()) {
+      const auto match = matches.next();
+      scaled += base.mid(from, match.capturedStart() - from);
+      scaled += QString::number(px(match.captured(1).toInt())) + "px";
+      from = match.capturedEnd();
+    }
+    scaled += base.mid(from);
+  }
+  if (window->styleSheet() != scaled)
+    window->setStyleSheet(scaled);
+}
+void appearance(bool dark) {
+  darkMode = dark;
+  const auto &c = colors();
+  QPalette p = qApp->palette();
+  p.setColor(QPalette::Window, c.surface);
+  p.setColor(QPalette::WindowText, c.text);
+  p.setColor(QPalette::Base, c.panel);
+  p.setColor(QPalette::AlternateBase, c.raised);
+  p.setColor(QPalette::Text, c.text);
+  p.setColor(QPalette::Button, c.raised);
+  p.setColor(QPalette::ButtonText, c.text);
+  p.setColor(QPalette::Highlight, QColor("#ae255d"));
+  p.setColor(QPalette::HighlightedText, Qt::white);
+  p.setColor(QPalette::ToolTipBase, c.raised);
+  p.setColor(QPalette::ToolTipText, c.text);
+  p.setColor(QPalette::Disabled, QPalette::Text, c.secondary);
+  p.setColor(QPalette::Disabled, QPalette::ButtonText, c.secondary);
+  qApp->setPalette(p);
+  QString sheet = R"CSS(
+QWidget { color: @text; font-size: 13px; }
+QWidget#window, QDialog, QWidget#body { background: @surface; }
+QWidget#compact { background: @surface; border: 1px solid @line; border-radius: 14px; }
+QWidget#side { background: @canvas; border-right: 1px solid @line; }
+QWidget#footer { background: @canvas; border-top: 1px solid @line; border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
+QWidget#stat, QWidget#card { background: @panel; border: 1px solid @line; border-radius: 10px; }
+QWidget#summary { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @tint,stop:0.85 @panel); border: 1px solid @line; border-radius: 10px; }
+QWidget#notice { background: @tint; border: 1px solid @line; border-radius: 8px; }
+QWidget#divider { background: @line; max-height: 1px; min-height: 1px; }
+QLabel { background: transparent; border: none; }
+QLabel#title { font-size: 21px; font-weight: 680; }
+QLabel#brand { font-size: 19px; font-weight: 680; }
+QLabel#subtitle { font-size: 15px; font-weight: 650; }
+QLabel#h { font-size: 13px; font-weight: 650; }
+QLabel#small { color: @secondary; font-size: 11px; }
+QLabel#meta { color: @secondary; font-size: 12px; }
+QLabel#strong, QTextEdit#strong { font-weight: 620; font-size: 12px; }
+QTextEdit[pathText="true"] { background: transparent; border: 1px solid transparent; padding: 0; }
+QTextEdit[pathText="true"]:focus { border-color: @highlight; }
+QTextEdit#meta { color: @secondary; font-size: 12px; }
+QTextEdit#small { color: @secondary; font-size: 11px; }
+QLabel#version, QLabel#versionOffer { font-weight: 600; font-size: 13px; }
+QLabel#versionOffer { color: @accent; }
+QLabel#large { font-size: 22px; font-weight: 660; }
+QLabel#v { font-size: 22px; font-weight: 670; color: @accent; }
+QLabel#positive { font-size: 22px; font-weight: 670; color: @good; }
+QLabel#good { font-size: 12px; font-weight: 600; color: @good; }
+QLabel#warning { font-size: 12px; font-weight: 600; color: @warn; }
+QLabel#bad { font-size: 12px; font-weight: 600; color: @danger; }
+QLabel#accent { font-size: 12px; font-weight: 600; color: @accent; }
+QLabel#badge { background: @tint; color: @accent; border-radius: 8px; padding: 1px 5px; font-weight: 650; font-size: 11px; }
+QLabel#brandLarge { font-size: 26px; font-weight: 660; }
+QPushButton, QComboBox, QLineEdit { background: @raised; padding: 6px 10px; border-radius: 7px; border: 1px solid @line; font-size: 12px; min-height: 18px; color: @text; }
+QPushButton { font-weight: 590; }
+QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.8,stop:0 #aa2267,stop:1 #ac4028); color: white; border: 1px solid #bd475e; }
+QPushButton#primary:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.8,stop:0 #be2373,stop:1 #b44529); }
+QPushButton#primary:disabled, QPushButton:disabled { color: @secondary; background: @panel; border-color: @line; }
+QPushButton#icon, QPushButton#quiet, QPushButton#name, QPushButton#nav, QPushButton#filter { background: transparent; color: @secondary; border: 1px solid transparent; }
+QPushButton#nav, QPushButton#selected { font-size: 13px; font-weight: 530; border: 2px solid transparent; padding: 8px 9px; text-align:left; }
+QPushButton#selected { background: @raised; border-left: 2px solid #ef2996; color: @text; }
+QPushButton#icon { padding: 2px; }
+QPushButton#name { border: 2px solid transparent; min-height: 16px; padding: 0; color: @text; font-weight: 660; font-size: 13px; text-align:left; }
+QPushButton#quiet { padding: 4px; }
+QPushButton#section { background:transparent; font-size:11px; font-weight:500; color:@secondary; border:2px solid transparent; padding:5px 4px 5px 10px; text-align:left; }
+QPushButton#section:hover { color:@text; background:@raised; }
+QPushButton#section:checked { color:@text; background:@tint; }
+QPushButton#section:focus { border:2px solid @highlight; padding:5px 4px 5px 10px; }
+QPushButton#filter, QPushButton#active { font-size: 11px; padding: 3px 8px; }
+QPushButton#active { background:@raised; color:@text; border-color:@raised; }
+QPushButton#manager { padding: 7px 10px; text-align:left; }
+QPushButton#warning { color:@danger; }
+QPushButton:hover, QComboBox:hover { border-color: @secondary; }
+QPushButton#icon:hover, QPushButton#quiet:hover, QPushButton#nav:hover, QPushButton#filter:hover { background: @raised; color:@text; }
+QPushButton#name:hover { color: @accent; }
+QPushButton:pressed, QPushButton#primary:pressed { background: @tint; color:@text; }
+QPushButton:focus, QPushButton#primary:focus, QPushButton#icon:focus, QPushButton#nav:focus,
+QPushButton#selected:focus, QPushButton#name:focus, QPushButton#quiet:focus, QPushButton#filter:focus, QPushButton#active:focus,
+QComboBox:focus,QCheckBox:focus,QLineEdit:focus,QPlainTextEdit:focus,QScrollArea:focus { border: 2px solid @highlight; }
+QCheckBox { border: 2px solid transparent; border-radius: 4px; spacing: 6px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid @secondary; border-radius: 4px; background: @surface; }
+QCheckBox::indicator:hover { border-color: @highlight; }
+QCheckBox::indicator:checked { background: #ae255d; border-color: @accent; image: url(:/check.svg); }
+QComboBox { padding-right: 26px; combobox-popup: 0; }
+QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 23px; border: none; }
+QComboBox::down-arrow { image: url(:/down.svg); height: 12px; width: 12px; }
+QPushButton:focus, QComboBox:focus { padding: 5px 9px; }
+QComboBox:focus { padding-right: 25px; }
+QPushButton#icon:focus { padding: 1px; }
+QPushButton#edition { background:@panel; border:2px solid @line; border-radius:10px; padding:0; }
+QPushButton#edition:hover { background:@raised; border-color:@accent; }
+QPushButton#edition:pressed { background:@tint; }
+QPushButton#edition:focus { padding:0; border-color:@highlight; }
+QPushButton#filter:focus, QPushButton#active:focus { padding: 2px 7px; }
+QPushButton#quiet:focus { padding: 3px; }
+QPushButton#manager:focus { padding: 6px 9px; }
+QPushButton#nav[compactNav="true"], QPushButton#selected[compactNav="true"] { text-align: center; padding: 8px 0; }
+QComboBox QAbstractItemView { background: @raised; color:@text; selection-background-color:#a5235e; selection-color:white; }
+QScrollArea { border: none; background: transparent; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QScrollBar:vertical { background: transparent; margin: 0; width: 12px; }
+QScrollBar::handle:vertical { margin-left: 5px; background:@secondary; border-radius:3px; min-height:22px; }
+QScrollBar::handle:vertical:hover { background:@accent; }
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height:0; }
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical { background:transparent; }
+QLabel#panelHint { background: @raised; color: @text; font-size: 12px; padding: 5px 8px; border: 1px solid @secondary; border-radius: 7px; }
+QToolTip { background: @raised; color:@text; padding: 5px; border:1px solid @line; }
+QMenu { background:@surface; color:@text; padding:5px; border:1px solid @line; border-radius:8px; }
+QMenu::item { padding:6px 20px; border-radius:4px; }
+QMenu::item:selected { background:@raised; }
+QMenu::item:disabled {color:@secondary;}
+QPlainTextEdit:focus { padding: 5px; }
+QPlainTextEdit { background:@panel; color:@text; padding:6px; border:1px solid @line; border-radius:8px; font-size:12px; }
+QProgressBar { background:@line; border:0; border-radius:4px; min-height:8px; max-height:8px; }
+QProgressBar::chunk { border-radius:4px; background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 @progressStart,stop:1 @progressEnd); }
+)CSS";
+  sheet.replace("@canvas", c.canvas)
+      .replace("@surface", c.surface)
+      .replace("@raised", c.raised)
+      .replace("@panel", c.panel)
+      .replace("@line", c.line)
+      .replace("@secondary", c.secondary)
+      .replace("@text", c.text)
+      .replace("@accent", c.accent)
+      .replace("@good", c.good)
+      .replace("@danger", c.danger)
+      .replace("@warn", c.warn)
+      .replace("@tint", c.tint)
+      .replace("@progressStart", dark ? "#fa319f" : "#a5235e")
+      .replace("@progressEnd", dark ? "#ff963f" : "#ae431b")
+      .replace("@highlight", c.highlight);
+  const auto sizeFactor = textScale();
+  if (sizeFactor > 1.01) {
+    for (int n = 28; n >= 11; n--)
+      sheet.replace(QString("font-size: %1px").arg(n),
+                    QString("font-size: %1px").arg(qRound(n * sizeFactor)));
+  }
+  qApp->setStyleSheet(sheet);
+}
+namespace {
+// Fusion's menu-style combo on Qt 6.4 can allocate space for fewer items
+// than it paints, even for a two-entry list. Use a normal item view with
+// one measured height per row. Keep keyboard navigation and accessibility.
+class OptionDelegate final : public QStyledItemDelegate {
+public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+  QSize sizeHint(const QStyleOptionViewItem &option,
+                 const QModelIndex &index) const override {
+    auto size = QStyledItemDelegate::sizeHint(option, index);
+    size.rheight() += qMax(6, option.fontMetrics.height() / 2);
+    size.rwidth() += 12;
+    return size;
+  }
+};
+class Choice final : public QComboBox {
+public:
+  explicit Choice(QWidget *parent) : QComboBox(parent) {
+    auto list = new QListView;
+    list->setUniformItemSizes(true);
+    list->setFrameShape(QFrame::NoFrame);
+    list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setView(list);
+    setItemDelegate(new OptionDelegate(this));
+  }
+  void showPopup() override {
+    if (!count())
+      return;
+    auto list = view();
+    list->ensurePolished();
+    const int item = qMax(1, list->sizeHintForRow(0));
+    const auto room = screen()->availableGeometry().size();
+    // A historical release catalogue can be longer than the display.
+    const int rows = qBound(1, (room.height() - 24) / item, count());
+    setMaxVisibleItems(rows);
+    list->setMinimumHeight(rows * item);
+    list->setMinimumWidth(qMin(
+        room.width() - 12, qMax(width() - 2, list->sizeHintForColumn(0) + 12)));
+    list->setVerticalScrollBarPolicy(rows == count() ? Qt::ScrollBarAlwaysOff
+                                                     : Qt::ScrollBarAsNeeded);
+    QComboBox::showPopup();
+  }
+};
+} // namespace
+QComboBox *choice(QWidget *parent) { return new Choice(parent); }
+
+QWidget *frame(const QString &role) {
+  auto w = new QWidget;
+  w->setObjectName(role);
+  if (!role.isEmpty())
+    w->setAttribute(Qt::WA_StyledBackground);
+  return w;
+}
+QVBoxLayout *column(QWidget *w, int margin, int gap) {
+  auto l = new QVBoxLayout(w);
+  margin = px(margin);
+  l->setContentsMargins(margin, margin, margin, margin);
+  l->setSpacing(px(gap));
+  return l;
+}
+QHBoxLayout *line(QWidget *w, int margin, int gap) {
+  auto l = new QHBoxLayout(w);
+  margin = px(margin);
+  l->setContentsMargins(margin, margin, margin, margin);
+  l->setSpacing(px(gap));
+  return l;
+}
+QScrollArea *scroll(QWidget *w) {
+  auto v = new QScrollArea;
+  v->setWidgetResizable(true);
+  v->setFrameShape(QFrame::NoFrame);
+  v->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  v->setWidget(w);
+  v->setFocusPolicy(Qt::NoFocus);
+  v->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  return v;
+}
+// Measure the layout at the width it will have *without* a scrollbar.
+// sizeHint alone assumes an arbitrary line length for wrapped labels.
+void fitContents(QWidget *window, int maxHeight, Fit mode) {
+  window->ensurePolished();
+  if (window->layout())
+    window->layout()->activate();
+  QScrollArea *scroll = nullptr;
+  for (auto view : window->findChildren<QScrollArea *>())
+    if (view->window() == window && view->isVisibleTo(window)) {
+      scroll = view;
+      break;
+    }
+  if (!scroll || !scroll->widget() || !scroll->widget()->layout())
+    return;
+  auto content = scroll->widget();
+  auto layout = content->layout();
+  content->ensurePolished();
+  layout->activate();
+  const auto viewport = scroll->maximumViewportSize();
+  if (viewport.isEmpty())
+    return;
+  int desired = layout->hasHeightForWidth()
+                    ? layout->totalHeightForWidth(viewport.width())
+                    : layout->totalSizeHint().height();
+  desired = qMax(desired, content->minimumSizeHint().height());
+  const int chrome = window->height() - viewport.height();
+  const int height = qMin(maxHeight, chrome + desired + px(3));
+  if (mode == Fit::Panel)
+    window->setFixedHeight(qMin(maxHeight, qMax(chrome + px(48), height)));
+  else if (mode == Fit::Dialog || height > window->height())
+    window->resize(window->width(), height);
+}
+
+// Some window managers restore a single saved rectangle to every window
+// with the same desktop ID, sometimes retrying a second after mapping.
+// Advertise the measured opening size through the normal window hints
+// during that period. Leave the position to the compositor and return
+// normal manual resizing afterwards. No global rules or polling.
+void openingSize(QWidget *window, const QSize &minimum) {
+  auto timer =
+      window->findChild<QTimer *>("openingSize", Qt::FindDirectChildrenOnly);
+  if (!timer) {
+    timer = new QTimer(window);
+    timer->setObjectName("openingSize");
+    timer->setSingleShot(true);
+    QObject::connect(timer, &QTimer::timeout, window, [window, timer] {
+      window->setMinimumSize(timer->property("minimum").toSize());
+      if (qobject_cast<QDialog *>(window))
+        window->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    });
+  }
+  timer->setProperty("minimum", minimum);
+  window->setMinimumSize(window->size());
+  if (qobject_cast<QDialog *>(window))
+    window->setMaximumSize(window->size());
+  timer->start(1400);
+}
+
+QLabel *label(const QString &text, const QString &role, bool wrap) {
+  auto l = new QLabel;
+  l->setObjectName(role);
+  l->setTextFormat(Qt::PlainText);
+  l->setWordWrap(wrap);
+  l->setText(text);
+  l->setMinimumWidth(0);
+  if (wrap)
+    l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  return l;
+}
+// QLabel cannot split a long, unbroken checksum inside a file path. A
+// read-only plain-text document wraps at grapheme boundaries and preserves
+// the exact value for selection, accessibility, and copying.
+class PathText final : public QTextEdit {
+public:
+  PathText(const QString &text, const QString &role) {
+    setObjectName(role);
+    setProperty("pathText", true);
+    setReadOnly(true);
+    setAcceptRichText(false);
+    setFrameStyle(QFrame::NoFrame);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setTabChangesFocus(true);
+    setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    document()->setDocumentMargin(0);
+    setPlainText(text);
+    QSizePolicy policy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    policy.setHeightForWidth(true);
+    setSizePolicy(policy);
+  }
+  QSize minimumSizeHint() const override {
+    return {0, fontMetrics().height() + 2};
+  }
+  QSize sizeHint() const override { return minimumSizeHint(); }
+  int heightForWidth(int width) const override {
+    QTextDocument layout;
+    layout.setDefaultFont(font());
+    layout.setDefaultTextOption(document()->defaultTextOption());
+    layout.setDocumentMargin(0);
+    layout.setPlainText(toPlainText());
+    layout.setTextWidth(qMax(1, width - 4));
+    return qCeil(layout.size().height()) + 4;
+  }
+  void wheelEvent(QWheelEvent *e) override { e->ignore(); }
+};
+
+QWidget *selectable(const QString &text, const QString &role) {
+  static const QRegularExpression longPart("[^\\s/]{24,}");
+  if (text.contains(longPart))
+    return new PathText(text, role);
+  auto value = label(text, role, true);
+  value->setTextInteractionFlags(Qt::TextSelectableByMouse |
+                                 Qt::TextSelectableByKeyboard);
+  return value;
+}
+QLabel *appHeading(const QString &name, const QString &role) {
+  auto app = label(name, role);
+  app->ensurePolished();
+  app->setMinimumWidth(
+      px(app->fontMetrics().horizontalAdvance("LinkWatch") + 2));
+  return app;
+}
+QLabel *art(const QString &name, int size) {
+  auto l = label("");
+  size = px(size);
+  l->setFixedSize(size, size);
+  const auto path =
+      name == "verity" ? ":/verity-mark.svg" : ":/" + name + ".svg";
+  l->setPixmap(QIcon(path).pixmap(QSize(size, size), qApp->devicePixelRatio()));
+  l->setAlignment(Qt::AlignCenter);
+  return l;
+}
+QIcon glyph(const QString &name, const QString &color) {
+  if (name.isEmpty())
+    return {};
+  QFile f(":/" + name + ".svg");
+  if (!f.open(QIODevice::ReadOnly))
+    return {};
+  QByteArray svg = f.readAll().replace("#ffffff", color.toLatin1());
+  QSvgRenderer renderer(svg);
+  QPixmap p(64, 64);
+  p.fill(Qt::transparent);
+  QPainter painter(&p);
+  renderer.render(&painter);
+  painter.end();
+  return QIcon(p);
+}
+QLabel *symbol(const QString &name, int size, const QString &color) {
+  auto l = label("");
+  size = px(size);
+  l->setFixedSize(size, size);
+  l->setPixmap(
+      glyph(name, color).pixmap(QSize(size, size), qApp->devicePixelRatio()));
+  return l;
+}
+QPushButton *button(const QString &text, const QString &icon,
+                    const QString &style, const QString &desc,
+                    const Callback &clicked) {
+  auto b = new QPushButton(text);
+  b->setObjectName(style);
+  b->setAccessibleName(desc.isEmpty() ? text : desc);
+  b->setCursor(Qt::PointingHandCursor);
+  stamp(b, b->accessibleName());
+  if (!desc.isEmpty() && (text.isEmpty() || text != desc))
+    b->setToolTip(desc.toHtmlEscaped());
+  b->setAutoDefault(false);
+  b->setFocusPolicy(Qt::StrongFocus);
+  if (!icon.isEmpty()) {
+    auto fg = style == "primary" ? "#ffffff"
+              : style == "icon" || style == "nav" || style == "quiet"
+                  ? colors().secondary
+                  : colors().text;
+    b->setIcon(glyph(icon, fg));
+    int size = px(text.isEmpty() ? 16 : 15);
+    b->setIconSize({size, size});
+  }
+  if (style == "icon")
+    b->setFixedSize(px(30), px(30));
+  QObject::connect(b, &QPushButton::clicked, b, clicked);
+  return b;
+}
+void replace(QWidget *container, QWidget *child) {
+  auto l = container->layout();
+  if (auto item = l->takeAt(0)) {
+    item->widget()->hide();
+    // Deferred deletion must not leave a stale scroll area discoverable
+    // during a synchronous resize or a second refresh.
+    item->widget()->setParent(nullptr);
+    item->widget()->deleteLater();
+    delete item;
+  }
+  l->addWidget(child);
+  if (container->isVisible())
+    child->show();
+}
+void stamp(QWidget *w, const QString &role) { w->setProperty("key", role); }
+QString when(qint64 t) {
+  return t > 0 ? QLocale().toString(
+                     QDateTime::fromSecsSinceEpoch(t).toLocalTime(),
+                     QLocale::ShortFormat)
+               : "Never";
+}
+QString distance(qint64 t) {
+  if (!t)
+    return "Not checked yet";
+  return "Checked " + when(t);
+}
+QString bytes(qint64 count) {
+  return QString::number(double(count) / 1048576., 'f', 1) + " MiB";
+}
+QString val(const QJsonObject &o, const QString &k, const QString &otherwise) {
+  QString value = o.value(k).toString();
+  return value.isEmpty() ? otherwise : value;
+}
+} // namespace ui

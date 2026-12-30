@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Verity
+GenericName=Application release monitor
+Comment=Check, install and update iruixos applications
+Exec=verity
+Icon=org.iruixos.verity
+Terminal=false
+Categories=Utility;
+Keywords=iruixos;updates;releases;AppImage;LinkWatch;Vocum;DiskLens;
+StartupWMClass=Verity
+Actions=Manager;Settings;
+
+[Desktop Action Manager]
+Name=Open application manager
+Exec=verity --manager
+
+[Desktop Action Settings]
+Name=Open settings
+Exec=verity --settings

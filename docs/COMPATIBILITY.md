@@ -1,0 +1,49 @@
+# Linux compatibility
+
+**Qualification date 29 December 2026 · Verity 0.1.0 · x86-64**
+
+“Tested” covers the specific scenario shown in the table. “Partial” means only the listed components were exercised. “Untested” means a proposed route only. A successful package extraction does not establish installation, upgrade or removal on the host. No complete distribution and physical desktop combination has received unrestricted end-to-end certification.
+
+Coverage combines earlier 0.1.0 qualification runs and the release refresh. The latter repeated both Qt builds and focused on Plasma Wayland, independent scaling, X11 and Gear Lever. Older distribution and desktop trials are evidence for the specified components only. No row implies testing every desktop, architecture or package on a distribution.
+
+## Distributions
+
+| Environment | Validation | Scope and preferred route |
+| --- | --- | --- |
+| CachyOS, Qt 6.12.1 | Tested development host and isolated desktop scenarios | Native builds and Rust tests. Virtual KWin and Plasma sessions, native and portable UI, authenticated downloads into disposable profiles. No host installation. |
+| Debian 12 amd64, Qt 6.4.2 | Tested baseline build and runtime scenarios | Portable and native builds, X11 tray and fallback, nested Wayland, FUSE guest and extract-and-run. In a diskless Debian guest, APT installed and reinstalled the DEB. X11 with and without a tray, package ownership, desktop validation and purge passed. |
+| Arch Linux x86-64 | Partial | Isolated package database, pacman owner and real Vocum version, Qt build and X11. Check local package policy before installation. |
+| Ubuntu 24.04 amd64 | Partial | Debian-format payload and Qt/X11 in a clean distribution root. Package manager transactions and Ubuntu desktop integration remain untested. |
+| Fedora 44 x86-64 | Partial | Fedora 44 userspace in a diskless guest with a Debian kernel. DNF5 install, RPM verification and ownership, X11 launch and reactivation, reinstall and removal. Separately detected a user Flatpak of Vocum. No Fedora Workstation session. |
+| EndeavourOS, Manjaro | Untested | Prefer AppImage. Arch recipe or package only where versions and package policy permit. |
+| Kubuntu | Untested | AppImage or compatible DEB. Neither Ubuntu library tests nor isolated Plasma tests cover the combined system. |
+| Linux Mint, Pop!_OS | Untested | AppImage on compatible releases or a DEB where dependencies resolve. COSMIC requires a desktop trial. |
+| openSUSE Leap / Tumbleweed | Untested | AppImage where glibc and graphics meet the baseline. RPM dependency names and installation need local validation. |
+| Bazzite | Untested | User-owned AppImage. Distribution and OSTree detection have fixture coverage only. Check executable home mounts and FUSE or extraction. |
+| Fedora Kinoite, Silverblue | Untested | Use the AppImage outside a sandbox. No layering, host escape or system tree writes. |
+| Other glibc Linux | Untested | Check CPU, glibc, graphics, desktop platform, filesystem, session bus and trust store. Build from source if appropriate. |
+| musl-only, glibc older than 2.36, non-x86-64 | Outside portable qualification | No compatible Verity AppImage established. The application installation catalog currently allows Linux x86-64 only. |
+
+## Desktop and display server
+
+| Session | Validation | Observed behaviour |
+| --- | --- | --- |
+| KDE Plasma 6.8.4 / KWin Wayland | Tested isolated scenarios | Actual StatusNotifierWatcher and Plasma panel, all four panel edges, activation and dismissal, menu, manager, notifications, simulated new release, explicit quit. Two virtual KWin outputs with fractional scaling. Raised the same running LinkWatch, Vocum and DiskLens processes. |
+| X11 Openbox + trayer | Tested isolated scenarios | XEmbed at four edges, repeated toggle, Escape, manager, single-instance commands and trayless launch. Also tested a mounted AppImage inside a diskless guest. |
+| GNOME Shell 43, Mutter and Weston 10 Wayland | Partial | Isolated launcher, compact panel, dismissal, manager, About, settings and quit. Use the launcher if the shell has no tray host. No specific extension required or certified. |
+| Xfce and MATE X11 | Partial | Real panel applets in isolated sessions. Reopen from the launcher if a notification area is unavailable. |
+| Cinnamon X11 | Partial | XEmbed activation, repeat activation, dismissal, context menu and manager, plus launcher path. |
+| KDE X11, GNOME X11, Cinnamon Wayland, Xfce Wayland, COSMIC | Untested | Native host when supported. Reopen from the menu, the AppImage or `verity --compact`. |
+| Other desktops | Untested | Requires a working Qt platform plugin. Full functionality remains reachable through the manager when no tray is present. |
+
+## Practical limits
+
+- Plasma Wayland supplied usable tray coordinates and layer-shell support in the virtual tests. On a 1366 × 840 display with a 46-pixel Plasma panel on each edge in turn, the five-row popover opened five logical pixels from each panel. Direct and forwarded launches on a 3440 × 1440 virtual Plasma display used tray widget geometry on all four edges. A real click supplies a more precise icon location. Other hosts can supply approximate coordinates or none. Without compatible layer-shell support the compositor places the window. On X11 Verity uses available tray geometry. Host support for hover, middle click, messages and badges varies.
+- A virtual Plasma session exercised the Remember Window Positions extension with a 598 × 363 or 1272 × 949 saved size and a 675 × 509 Settings restoration at 125% Verity scaling. Advisory size hints cannot override all tiling or forced window rules. Small screens and high zoom can still require scrolling.
+- Closing the window can leave monitoring active. Explicitly quit from the panel or manager. A missing tray is announced in the UI. Reopen the launcher or use `--manager` or `--settings`. Desktop notifications require a working session service.
+- Distribution detection reads os-release and OSTree/variant markers. All automatic writes target user space on every distribution. A package manager database, external app manager, sandbox, unsafe ownership, read-only or no-exec mount, missing atomic operations or an incompatible edition can prevent an install. No sudo or system package fallback.
+- [Gear Lever](GEAR-LEVER.md) has separate qualification. The audited Flatpak manager can replace eligible AppImages in its own folder. This does not authorize changing a Flatpak application or installing a manager.
+- **Show** depends on process visibility, desktop focus policy and an activation mechanism. X11 repeat activation was exercised with Openbox and LinkWatch. On Wayland outside KDE, LinkWatch and Vocum can use app-specific activation where supported. Use the switcher or the app’s tray icon if the desktop blocks focus. A detached or unrecognized process may be invisible to Verity.
+- [Profile migration](MIGRATION.md) and previous-copy removal were exercised for standalone LinkWatch and for all three audited Gear Lever fixtures. The routes from native Vocum and DiskLens are covered by profile selection tests only. Native removal stays with the original owner.
+- Companion apps have their **own** CPU, library, kernel and hardware requirements. A working Verity AppImage does not imply that a given Vocum, DiskLens or LinkWatch edition can run. See the [adapter audit](INTEGRATIONS.md).
+- Remaining qualification includes physical panels and mixed-DPI displays, real sleep/resume and login cycles, a screen-reader user trial, long idle power measurements, native package trials on full workstations, a clean immutable desktop and hardware-specific companion functions. See [test details](TESTING.md).

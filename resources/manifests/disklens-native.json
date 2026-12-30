@@ -1,0 +1,104 @@
+[
+  {
+    "tag": "release-1.1.1",
+    "name": "DiskLens-1.1.1-linux-x86_64",
+    "size": 5296528,
+    "sha256": "a28823357db542eafc2a937c5bb9a360dd63f53e4a0d0f977f585024e98b49e4"
+  },
+  {
+    "tag": "release-1.1.0",
+    "name": "DiskLens-1.1.0-linux-x86_64",
+    "size": 5287688,
+    "sha256": "4228c9b2354f7f24fc9e3abde03d5073afd79349f1effe02bfb191eceb6898c9"
+  },
+  {
+    "tag": "release-1.1.0-rc1-r3",
+    "name": "DiskLens-1.1.0rc1-linux-x86_64",
+    "size": 5278144,
+    "sha256": "d123c28ae0fade7b4e0339f09fc6e75d50dd908aab4934ce49799a10c2ef0f2a"
+  },
+  {
+    "tag": "release-1.1.0-rc1-r2",
+    "name": "DiskLens-1.1.0rc1-linux-x86_64",
+    "size": 5232744,
+    "sha256": "3e65dd254c3de4046db54931ca0d422ab4e593a0148894fb6c5332093b9f8339"
+  },
+  {
+    "tag": "release-1.1.0-rc1",
+    "name": "DiskLens-1.1.0rc1-linux-x86_64",
+    "size": 5223424,
+    "sha256": "148bac4b69a66bb65da33e476dbd6d93f8c8f7831fd606c2be0d5b16cc3ca945"
+  },
+  {
+    "tag": "beta-1.1.0-9",
+    "name": "DiskLens-1.1.0beta9-linux-x86_64",
+    "size": 3146688,
+    "sha256": "f7c19db225bc832cd6069c951094d073d33fd98df1f44db2f4bc9563f1b4f005"
+  },
+  {
+    "tag": "beta-1.1.0-8",
+    "name": "DiskLens-1.1.0beta8-linux-x86_64",
+    "size": 3146688,
+    "sha256": "4d3cf373eb22388da844e2826267e7ef9a55754e5a6b498d12165f023f959cb3"
+  },
+  {
+    "tag": "beta-1.1.0-7",
+    "name": "DiskLens-1.1.0beta7-linux-x86_64",
+    "size": 3019184,
+    "sha256": "fd149f458b8100d9001b0f9845572786c2327e912e3028bbc59d8f64e9332650"
+  },
+  {
+    "tag": "beta-1.1.0-6",
+    "name": "DiskLens-1.1.0beta6-linux-x86_64",
+    "size": 2938136,
+    "sha256": "48e5fb99a0b74d04d6f93f91d333e9d042f92fc5b47e053deafd6f486420985c"
+  },
+  {
+    "tag": "beta-1.1.0-5",
+    "name": "DiskLens-1.1.0beta5-linux-x86_64",
+    "size": 2821896,
+    "sha256": "1760ea7af736383105385a2aa6311481b52e98674ad7574bfe04470b97eb253d"
+  },
+  {
+    "tag": "beta-1.1.0-4",
+    "name": "DiskLens-1.1.0beta4-linux-x86_64",
+    "size": 2807424,
+    "sha256": "a97b029fa1bf2d7d825c077c21afde69606697b1fd3bc5c6f44a957f45fefc5d"
+  },
+  {
+    "tag": "beta-1.1.0-3",
+    "name": "DiskLens-1.1.0beta3-linux-x86_64",
+    "size": 2794264,
+    "sha256": "2df5d745433baf7de3f10bba864290ae9bb2cd0233603a69b20d344a1cd26e47"
+  },
+  {
+    "tag": "beta-1.1.0-2",
+    "name": "DiskLens-1.1.0beta2-linux-x86_64",
+    "size": 2774552,
+    "sha256": "24f6817822fddda04779979112deb257c200cdba0c1c439011a228c98004c10c"
+  },
+  {
+    "tag": "beta-1.1.0-11",
+    "name": "DiskLens-1.1.0beta11-linux-x86_64",
+    "size": 5223424,
+    "sha256": "90569c01524c35c2b7e6cc8469594e79fea3b89c9d2edebb71358fb4d439341b"
+  },
+  {
+    "tag": "beta-1.1.0-10",
+    "name": "DiskLens-1.1.0beta10-linux-x86_64",
+    "size": 3142984,
+    "sha256": "cf19cf36dc3eb2dc25b299ece8b598bca6e2b60709f3fe9230d4bf6063022957"
+  },
+  {
+    "tag": "beta-1.1.0-1",
+    "name": "DiskLens-1.1.0beta1-linux-x86_64",
+    "size": 2726000,
+    "sha256": "7022608d545bc36d41a303d83d6e071de0ec7214ee189c1771c7875f798f9261"
+  },
+  {
+    "tag": "release-1.0.0",
+    "name": "DiskLens-1.0.0-linux-x86_64",
+    "size": 2629040,
+    "sha256": "31af911725d41ddd0311cac6f49c3f019123197b77f063b7e88d48071a9fb3b9"
+  }
+]

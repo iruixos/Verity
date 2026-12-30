@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.iruixos.verity</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Verity</name>
+  <summary>Check, install and update iruixos applications</summary>
+  <developer id="com.iruixos"><name>iruixos</name></developer>
+  <description>
+    <p>Verity checks public GitHub releases for LinkWatch, Vocum, DiskLens and Verity.
+    Open the compact panel from your system tray or application launcher to review updates.</p>
+    <p>Choose a release channel per application. Inspect the publisher, version, destination
+    and expected checksum before installing a compatible AppImage. Verity leaves system
+    packages and applications managed by other tools under their existing ownership.</p>
+  </description>
+  <launchable type="desktop-id">org.iruixos.verity.desktop</launchable>
+  <provides><binary>verity</binary></provides>
+  <url type="homepage">https://iruixos.com</url>
+  <content_rating type="oars-1.1"/>
+  <supports><control>pointing</control><control>keyboard</control></supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-29">
+      <description><p>Initial version with a tray panel, release monitoring, reviewed AppImage installations and update history.</p></description>
+    </release>
+  </releases>
+</component>

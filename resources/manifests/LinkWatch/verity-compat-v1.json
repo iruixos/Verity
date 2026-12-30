@@ -1,0 +1,58 @@
+{
+  "app": "LinkWatch",
+  "entries": [
+    {
+      "asset_id": 835885039,
+      "checksum": "LinkWatch-1.0.0-x86_64-system-qt.AppImage.sha256",
+      "checksum_id": 835885115,
+      "checksum_sha256": "8c376b87f2954834c2310d040fe1bcc5ba2afdba9fd2fb97faf1d228300c61d2",
+      "release_id": 470128855,
+      "tag": "release-1.0.0",
+      "target": {
+        "edition": "x86_64-system-qt",
+        "name": "LinkWatch-1.0.0-x86_64-system-qt.AppImage",
+        "revision": 1,
+        "sha256": "dd6eab8a6f6e79acc7a46adff55c5d157c2fa625314bcff1a40b16fc63ccfc66",
+        "size": 1018360
+      },
+      "version": "1.0.0"
+    },
+    {
+      "asset_id": 863523136,
+      "checksum": "LinkWatch-1.0.2-x86_64-system-qt.AppImage.sha256",
+      "checksum_id": 863523331,
+      "checksum_sha256": "f4f0f4a55abd3eec3c5e4ae7cc3e25ab846348e45e2f2c81996ba0d4a78734fb",
+      "release_id": 477631755,
+      "tag": "release-1.0.2",
+      "target": {
+        "edition": "x86_64-system-qt",
+        "name": "LinkWatch-1.0.2-x86_64-system-qt.AppImage",
+        "revision": 1,
+        "sha256": "e60994478e177f97b17361aea8d388bb7e86d0c350d321b0189dca576ae0b5d5",
+        "size": 1026552
+      },
+      "version": "1.0.2"
+    },
+    {
+      "asset_id": 863523348,
+      "checksum": "LinkWatch-1.0.2-x86_64-v3.AppImage.sha256",
+      "checksum_id": 863528650,
+      "checksum_sha256": "61a583332ce9b8901ddace94a5820c0a2a91ff44a901f994afd6338f3ac44d97",
+      "release_id": 477631755,
+      "tag": "release-1.0.2",
+      "target": {
+        "edition": "x86_64-v3",
+        "name": "LinkWatch-1.0.2-x86_64-v3.AppImage",
+        "revision": 1,
+        "sha256": "456ae3aacf218ec5be3c4c13d11daaac63e1883acf439c48721c41ae6c434a9e",
+        "size": 59775480
+      },
+      "version": "1.0.2"
+    }
+  ],
+  "expires": 1813881600,
+  "issued_for": "release-1.1.2",
+  "platform": "linux-appimage",
+  "purpose": "iruixos-verity-historical-appimage",
+  "schema": 1
+}

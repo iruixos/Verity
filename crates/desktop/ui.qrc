@@ -1,0 +1,33 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="LICENSE">../../LICENSE</file>
+    <file alias="CHANGELOG.md">../../CHANGELOG.md</file>
+    <file alias="verity-mark.svg">../../resources/branding/verity-mark.svg</file>
+    <file alias="disklens.svg">../../resources/application-icons/disklens.svg</file>
+    <file alias="linkwatch.svg">../../resources/application-icons/linkwatch.svg</file>
+    <file alias="vocum.svg">../../resources/application-icons/vocum.svg</file>
+    <file alias="down.svg">../../resources/symbols/down.svg</file>
+    <file alias="arrow.svg">../../resources/symbols/arrow.svg</file>
+    <file alias="bell.svg">../../resources/symbols/bell.svg</file>
+    <file alias="check.svg">../../resources/symbols/check.svg</file>
+    <file alias="checkcircle.svg">../../resources/symbols/checkcircle.svg</file>
+    <file alias="clock.svg">../../resources/symbols/clock.svg</file>
+    <file alias="close.svg">../../resources/symbols/close.svg</file>
+    <file alias="cube.svg">../../resources/symbols/cube.svg</file>
+    <file alias="download.svg">../../resources/symbols/download.svg</file>
+    <file alias="external.svg">../../resources/symbols/external.svg</file>
+    <file alias="folder.svg">../../resources/symbols/folder.svg</file>
+    <file alias="history.svg">../../resources/symbols/history.svg</file>
+    <file alias="info.svg">../../resources/symbols/info.svg</file>
+    <file alias="menu.svg">../../resources/symbols/menu.svg</file>
+    <file alias="show.svg">../../resources/symbols/show.svg</file>
+    <file alias="running.svg">../../resources/symbols/running.svg</file>
+    <file alias="play.svg">../../resources/symbols/play.svg</file>
+    <file alias="power.svg">../../resources/symbols/power.svg</file>
+    <file alias="refresh.svg">../../resources/symbols/refresh.svg</file>
+    <file alias="settings.svg">../../resources/symbols/settings.svg</file>
+    <file alias="shield.svg">../../resources/symbols/shield.svg</file>
+    <file alias="up.svg">../../resources/symbols/up.svg</file>
+    <file alias="warn.svg">../../resources/symbols/warn.svg</file>
+  </qresource>
+</RCC>

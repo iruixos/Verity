@@ -1,0 +1,106 @@
+# Qualification and tests
+
+The Rust suite is offline by default. It uses an injectable HTTP transport, isolated state and real filesystem operations. Additional tests are ignored until explicitly selected. Release files, desktop services and the three other source trees are external inputs. All installer QA uses disposable profiles. Do not point tests at your real installation, desktop bus or application data.
+
+## Repeat the checks
+
+From the repository root with the [build dependencies](PACKAGING.md) available, run the commands below. These use the default Cargo target directory. Adapt the binary paths if you set `CARGO_TARGET_DIR`.
+
+```sh
+make test
+make check
+python3 -IB tests/contrast.py
+python3 -IB tests/signing.py
+cargo build --locked -p verity --features ui-tests
+shots=$(mktemp -d)
+python3 -IB tests/ui.py target/debug/verity "$shots"
+VERITY_ISOLATED_PORTAL=1 dbus-run-session -- python3 -IB tests/appearance.py "$PWD/target/debug/verity"
+VERITY_ISOLATED_PORTAL=1 dbus-run-session -- python3 -IB tests/appearance.py "$PWD/target/debug/verity" --legacy
+```
+
+Use the Qt Test driver strictly in a disposable profile. It is excluded from the normal release. The portable signature tests use disposable identities and deliberately tampered data. The appearance tests need dbus-python and PyGObject in an isolated session. They exercise both Settings portal variants, change events and local overrides.
+
+For the coordination test, point `VERITY_PEER_SOURCES` at a parent containing the reviewed `LinkWatch`, `DiskLens` and `Vocum-beta` source trees. Each needs its matching `packaging/updater/coordination.py`. Use a real known package-owned path for the ownership test inside a disposable distribution root.
+
+```sh
+cargo test --locked -p verity-core --test peers -- --ignored --nocapture
+VERITY_TEST_OWNED=/usr/bin/dpkg cargo test --locked -p verity-core --test ownership -- --ignored
+```
+
+For local transaction rehearsals set `VERITY_TEST_ARTIFACTS` to a directory of verified fixtures. Include the exact GitHub release JSON as `release.json` and matching signed manifests, inventories, sidecars and binary assets in each historical subdirectory. No asset should be created by renaming a different file.
+
+| Directories | Contents |
+| --- | --- |
+| `linkwatch-old`, `linkwatch-new` | LinkWatch 1.1.0 and 1.1.1 |
+| `linkwatch-1.0.0`, `linkwatch-1.0.2` | Historical LinkWatch images and published checksums |
+| `disklens-old`, `disklens` | DiskLens 1.0.0 and 1.1.0 revision 2 including native executables |
+| `vocum-old`, `vocum`, `vocum-preview` | Vocum 1.2.3, 1.2.4 and 1.3.0 Beta 15 |
+| `vocum-1.2.0`, `vocum-1.2.1`, `vocum-1.2.2` | Historical Vocum v3 images and published checksums |
+| `LinkWatch`, `DiskLens`, `Vocum` | Signed upload sets for 1.1.2, 1.1.1 and 1.3.0 Beta 16, respectively |
+
+```sh
+cargo test --locked -p verity-core --test rehearse -- --ignored --nocapture
+python3 -IB tests/ui.py target/debug/verity "$shots" --fixtures "$VERITY_TEST_ARTIFACTS" --installed
+python3 -IB tests/ui.py target/debug/verity "$shots" --fixtures "$VERITY_TEST_ARTIFACTS" --installed --offline
+```
+
+The offline tests exercise real signatures with a local transport. To test [Gear Lever](GEAR-LEVER.md), run `python3 -IB tests/gear.py` with the same verified fixtures. This requires the audited system Flatpak, bubblewrap and an unprivileged session with user namespaces. The harness creates a private home and session bus and uses read-only runtime mounts. It seeds empty profiles, then checks real manager upgrades and downgrades, launcher identity, backups, version holds, migration and separately confirmed manager removal for all three apps.
+
+These tests exercise verified bytes without launching the installed images. The rehearsals simulate supported hardware to cover the transaction logic. Assets and time-limited evidence can age. An expired authorization must fail. Refresh the fixtures after reviewing the release evidence. Never turn off verification to pass a test.
+
+The following test explicitly uses public GitHub and downloads data into a temporary directory. It does not run those downloads. Expect public versions to change over time.
+
+```sh
+cargo test --locked -p verity-core --test public -- --ignored --nocapture --test-threads=1
+```
+
+UI transaction tests also require explicit network access. Supply `--fixtures` and one of `--transaction install`, `--transaction batch`, `--transaction downgrade` or `--transaction migrate` to `tests/ui.py` in a disposable environment. Keep the offline fixture set above unchanged. For the online UI tests use a second fixture set with `linkwatch-new` and `disklens` populated from the *current* stable release including the matching `release.json`. At qualification those were 1.1.2 and 1.1.1. Recheck these assumptions when new releases appear. The older rehearsal set intentionally refers to the preceding versions. Migration checks the retained source and unchanged settings, cancels an initial removal review, then verifies removal and the private backup after separate approval.
+
+## Layout checks
+
+The offscreen Qt Test build captures both themes with and without launch controls, internal and external updates, long beta versions, multiple copies, navigation, filters, settings, confirmation and About. The mixed-app scenario uses display-only example data. The test checks a shared grid's logical columns, name and version alignment, status and action centres, metadata baselines and horizontal overflow. It also checks the initial window against the usable screen. The manager is then deliberately resized for the other captures.
+
+For additional passes, repeat the `tests/ui.py` command above with `QT_SCALE_FACTOR=1.5`, `QT_SCALE_FACTOR=2` or `VERITY_TEST_FONT_PX=21`, using a fresh capture directory per run. The last variable only applies to the UI test build. The default 2× offscreen case leaves 384 × 350 logical pixels for the manager. Compact navigation and scrolling keep the controls accessible in that case.
+
+Use `--screen 1920x1080` to capture the regular driver at a chosen offscreen size. For a five-row inventory, run the command below with offline fixtures.
+
+```sh
+python3 -IB tests/ui.py target/debug/verity "$shots" --fixtures "$VERITY_TEST_ARTIFACTS" --layout 1366x768
+```
+
+This exercise checks that Applications, About and the panel fit at normal size where space permits, tests dropdown geometry and verifies reversible duplicate tracking. Both window scales run through 100%, 125%, 150%, 175% and 200%, including a mixed pair and saved choices. Runs covered 800 × 600, 1366 × 768, 1920 × 1080, 2560 × 1600 and 3440 × 1440. The Debian Qt 6.4.2 build repeated 1366 × 768 and 1920 × 1080. The driver also checks the name of the active heading, one icon per application, keyboard and mouse changes, scroll position and focus after rapid saves and acknowledgement expiry. The mixed fixture exercises running indicators on both themes.
+
+## Desktop runs
+
+Use a dedicated offline test root or VM. For X11 provide Xvfb, Openbox, xdotool, X11 utilities and trayer or stalonetray. In that root, set `VERITY_ISOLATED_X11=1` and run `python3 -IB tests/x11.py /absolute/path/to/verity --edge bottom`. Repeat with top, left, right and none. Pass the absolute AppImage path to test extraction. In a guest with real FUSE use `--fuse` to require and observe a mount.
+
+For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.0-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
+
+The AppImage pass also points a temporary login shortcut at a missing file in the test home. It checks Cancel, session dismissal, reviewed repair, reviewed opt-out and the ordinary startup switch. The Rust tests cover stale entries, changed settings, symlinks and a changed running AppImage. The desktop-entry test validates native desktop actions and the portable launcher separately.
+
+For a window restoration regression test, use a throwaway Plasma profile at 125% Verity scale. Restore the same small and oversized rectangles to all Verity windows. Start Settings directly and open the edition list for LinkWatch. Check that the three cards fit, each reveals its own details, **Change edition** clears approval and **Quit** stays compact after the restore retry. Hover across check, settings, close and the manager button. Check the compositor’s window and focus events. In the isolated Qt 6.4 trial, eight pointer moves and a long hover produced one panel with no extra top-level, popup or focus events.
+
+### Repeat launch and close
+
+Run `bash tests/launch.sh /absolute/path/to/ui-test-binary /absolute/path/to/LinkWatch-1.1.1-x86_64.AppImage` in the isolated X11 root with `VERITY_ISOLATED_X11=1`. This launches a real, verified fixture. The test checks the selected copy, a competing copy, a misleading launcher, the running lock and both **Show** buttons targeting the original window.
+
+The separate Plasma exercise used an offline process namespace, temporary home, KWin’s virtual output, AT-SPI and signed LinkWatch 1.1.2 system-Qt, DiskLens 1.1.1 and Vocum 1.3.0 Beta 16 system-libraries AppImages. Each Show action had to return focus to the original window with the same PID. Terminating each private process restored Launch. Repeating the trial with all three executables started outside Verity exercised external discovery. Closing just DiskLens’s first-run dialog kept it marked running. Closing its main window restored Launch. These trials exercise process handling and window focus. They do not certify the apps' hardware features.
+
+## 0.1.0 evidence and coverage
+
+| Cases | What was exercised |
+| --- | --- |
+| D01–D05 | Empty, unknown and spoofed files, source parsing, multiple copies, unsafe paths, separate user/system Flatpak rows. Isolated Arch pacman detection of Vocum 1.2.4, Fedora user Flatpak and real package ownership queries. |
+| V01–V06 | Numeric comparisons, beta ordering, prefixes, unknown tags, package revisions and a preview ahead of stable. A change to an earlier version requires a separate explicit choice. |
+| R01–R07 | Transport fixtures for drafts, channels, pagination, ETag/304, stale cache, errors, 403/429, retries and coalescing. Public unauthenticated checks found the expected feeds. Verity had no published stable release. Empty feeds and failed requests have separate tests. |
+| A01–A05 | Bad or duplicate assets, unsupported edition, length, signature, digest, redirect, stale approval, policy races and target changes. Authenticated 129 catalog targets and six separately approved historical targets. |
+| I01–I07 | Isolated no-clobber, lock, cancellation, atomic exchange, recovery, backup retention and per-item failures. A real batch deliberately held a lock on the first copy and updated the second. Ownership probes include pacman, dpkg and RPM. |
+| U01–U06 | Native tray and login entry, keyboard traversal, small and scaled surfaces, contrast calculations, notification deduplication, cache/settings damage, plain text and local history. Native notifications use simulated release events. Real login and user screen-reader acceptance remain open. |
+| T01–T07 | Native registration, repeated activation, menu actions, Escape, close/reopen, quit, fallback, shared state, multi-output fractional KWin and launcher selection. Two real LinkWatch copies and a malformed Exec fixture in a disposable session tested launch selection. Physical mixed-DPI coverage remains open. |
+| N01–N06 | Fresh installs with real release bytes and disposable XDG paths, target collisions, rollback, cancellation, launcher/icon creation and exclusion from Update all. The refresh exercised LinkWatch 1.1.2, Vocum 1.2.4 v3 and DiskLens 1.1.1. |
+| Shared choices and version changes | Rust/Python round trips for each peer, watched channel changes, simultaneous policy edits, manual-only checks, all seven pauses, per-copy holds, signed peer round trips and a live LinkWatch 1.1.2 to 1.0.2 system-Qt downgrade, hold, resume and return to 1.1.2. |
+| Installation changes | Reject private, path-specific, mismatched and unknown profiles. Test cancellation, changed files, locks, policy changes, no-clobber, shared preferences and a separate old-copy decision. |
+| Running and placement | Normal and forced exits, Show across duplicate rows, process identity, direct and forwarded Plasma launch, tray activation and panel clearance. |
+| Packaging | Desktop and AppStream validation, image contents and baseline, isolated package payloads, Debian and Fedora package transactions in diskless guests, unprivileged FUSE guest plus extract-and-run, signed inventory and matching source checks. See [compatibility](COMPATIBILITY.md) for scope. |
+
+The default suite had 63 passing core tests during qualification. Additional environment-dependent checks are intentionally separate. Dark and light text samples met 4.5:1, with measured minima of 6.27:1 and 5.33:1 respectively for the tested combinations. Control boundaries and focus samples were checked at 3:1. The small drop-down chevron measured 4.06:1 on the dark control and 3.10:1 on the light control. These calculations and accessibility-tree checks do not substitute for a user accessibility review.
