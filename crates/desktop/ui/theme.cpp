@@ -23,9 +23,44 @@ static const Colors graphite = {
 static const Colors paper = {
     "#f6f6f8", "#ffffff", "#f8f8fa", "#ececf1", "#dbdbe3", "#22222b", "#5e5e6d",
     "#a52c60", "#136e45", "#825308", "#b52439", "#f9e9ef", "#aa265c"};
-const Colors &colors() { return darkMode ? graphite : paper; }
-QString updateOrange() { return darkMode ? "#ffac65" : "#9b410b"; }
+// iruixos Spectrum uses the indigo surfaces from Theme Control and the
+// selection/link pairs from the five IruixosSpectrum*.colors schemes.
+// Keep the existing amber warning distinct from the cyan keyboard focus.
+static const Colors spectrum = {
+    "#0c0e1a", "#10111d", "#1a1c30", "#292c49", "#353954", "#f9f6fa", "#aeb4cf",
+    "#d5b0ed", "#94dbac", "#f6c877", "#ff898d", "#292344", "#8cdcff"};
+const QList<Accent> &spectrumAccents() {
+  static const QList<Accent> accents{{"Blue", "#1c9ad7", "#7ec5e8"},
+                                     {"Purple", "#b674df", "#d5b0ed"},
+                                     {"Pink", "#fa419f", "#fc93c8"},
+                                     {"Coral", "#ff6479", "#ffa7b3"},
+                                     {"Tangerine", "#ff853e", "#ffb991"}};
+  return accents;
+}
+static const Accent *selected = nullptr;
+static Colors current = graphite;
+const Colors &colors() { return current; }
 bool isDark() { return darkMode; }
+bool isSpectrum() { return selected != nullptr; }
+QString selectionColor() { return selected ? selected->swatch : "#ae255d"; }
+QString managerInk() { return isSpectrum() ? "#10111d" : "#21131f"; }
+struct CardColors {
+  QString silverWash, silverLine, orangeWash, orangeLine, greenWash, greenLine,
+      label, orange;
+};
+static const CardColors &cardColors() {
+  static const CardColors graphiteCards = {"#393b45", "#474953", "#482d20",
+                                           "#63412b", "#173d31", "#2a5445",
+                                           "#d9d9e0", "#ffac65"};
+  static const CardColors paperCards = {"#dee1e9", "#caced8", "#ffe1c7",
+                                        "#ebc3a0", "#d6f3e3", "#a9dac1",
+                                        "#464652", "#9b410b"};
+  static const CardColors spectrumCards = {"#373e56", "#515b79", "#452d36",
+                                           "#704347", "#183d3e", "#2a5659",
+                                           "#cdd3f1", "#ffb991"};
+  return isSpectrum() ? spectrumCards : isDark() ? graphiteCards : paperCards;
+}
+QString updateOrange() { return cardColors().orange; }
 qreal textScale() {
   static const qreal factor =
       qBound(1., QFontInfo(QApplication::font()).pixelSize() / 14., 1.55);
@@ -59,9 +94,22 @@ void styleWindow(QWidget *window) {
   if (window->styleSheet() != scaled)
     window->setStyleSheet(scaled);
 }
-void appearance(bool dark) {
+void appearance(bool dark, const QString &spectrumAccent) {
+  const Accent *next = nullptr;
+  if (!spectrumAccent.isEmpty()) {
+    for (const auto &accent : spectrumAccents())
+      if (accent.name == spectrumAccent)
+        next = &accent;
+  }
+  if (darkMode == dark && selected == next && !qApp->styleSheet().isEmpty())
+    return;
   darkMode = dark;
+  selected = next;
+  current = selected ? spectrum : dark ? graphite : paper;
+  if (selected)
+    current.accent = selected->link;
   const auto &c = colors();
+  const auto &cards = cardColors();
   QPalette p = qApp->palette();
   p.setColor(QPalette::Window, c.surface);
   p.setColor(QPalette::WindowText, c.text);
@@ -70,8 +118,10 @@ void appearance(bool dark) {
   p.setColor(QPalette::Text, c.text);
   p.setColor(QPalette::Button, c.raised);
   p.setColor(QPalette::ButtonText, c.text);
-  p.setColor(QPalette::Highlight, QColor("#ae255d"));
-  p.setColor(QPalette::HighlightedText, Qt::white);
+  p.setColor(QPalette::Highlight, QColor(selectionColor()));
+  p.setColor(QPalette::HighlightedText,
+             selected ? QColor("#0a0b16") : Qt::white);
+  p.setColor(QPalette::Link, c.accent);
   p.setColor(QPalette::ToolTipBase, c.raised);
   p.setColor(QPalette::ToolTipText, c.text);
   p.setColor(QPalette::Disabled, QPalette::Text, c.secondary);
@@ -176,6 +226,8 @@ QScrollBar::handle:vertical:hover { background:@accent; }
 QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height:0; }
 QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical { background:transparent; }
 QLabel#panelHint { background: @raised; color: @text; font-size: 12px; padding: 5px 8px; border: 1px solid @secondary; border-radius: 7px; }
+/* The XEmbed balloon draws a pale background even with a dark palette. */
+QBalloonTip QLabel { color: #10111d; }
 QToolTip { background: @raised; color:@text; padding: 5px; border:1px solid @line; }
 QMenu { background:@surface; color:@text; padding:5px; border:1px solid @line; border-radius:8px; }
 QMenu::item { padding:6px 20px; border-radius:4px; }
@@ -186,6 +238,24 @@ QPlainTextEdit { background:@panel; color:@text; padding:6px; border:1px solid @
 QProgressBar { background:@line; border:0; border-radius:4px; min-height:8px; max-height:8px; }
 QProgressBar::chunk { border-radius:4px; background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 @progressStart,stop:1 @progressEnd); }
 )CSS";
+  if (selected) {
+    // Use the artwork ramp only for the fine rule. The brighter action
+    // gradient matches Theme Control and keeps dark text legible throughout.
+    sheet += R"CSS(
+QWidget#spectrumRule { min-height:2px; max-height:2px; border-radius:1px; background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #f15c22,stop:0.387527 #ea0d8c,stop:0.688354 #812a8f,stop:1 #1c9ad7); }
+QPushButton#selected { border-left-color:@selection; }
+QPushButton#active, QPushButton#section:checked { background:@tint; color:@accent; }
+QPushButton#active { border-color:@selection; }
+QPushButton#manager, QPushButton#primary:enabled { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #ed8ed8,stop:0.5 #b994ff,stop:1 #55cafa); color:@managerInk; border-color:transparent; }
+QPushButton#manager:hover, QPushButton#primary:enabled:hover { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #fcabea,stop:0.5 #d5b0ed,stop:1 #a9dcff); }
+QPushButton#manager:pressed, QPushButton#primary:enabled:pressed { background:@selection; color:@managerInk; }
+QPushButton#manager:focus, QPushButton#primary:enabled:focus, QPushButton#active:focus { border:2px solid @highlight; }
+QComboBox QAbstractItemView { selection-background-color:@selection; selection-color:#0a0b16; }
+QCheckBox::indicator:checked { background:#4f3471; border-color:@accent; }
+QProgressBar::chunk { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #ed8ed8,stop:0.5 #b994ff,stop:1 #55cafa); }
+)CSS";
+    sheet.replace("@selection", selected->swatch);
+  }
   sheet.replace("@canvas", c.canvas)
       .replace("@surface", c.surface)
       .replace("@raised", c.raised)
@@ -198,15 +268,15 @@ QProgressBar::chunk { border-radius:4px; background:qlineargradient(x1:0,y1:0,x2
       .replace("@danger", c.danger)
       .replace("@warn", c.warn)
       .replace("@tint", c.tint)
-      .replace("@managerInk", managerInk)
-      .replace("@silverWash", dark ? "#393b45" : "#dee1e9")
-      .replace("@silverLine", dark ? "#474953" : "#caced8")
-      .replace("@orangeWash", dark ? "#482d20" : "#ffe1c7")
-      .replace("@orangeLine", dark ? "#63412b" : "#ebc3a0")
-      .replace("@greenWash", dark ? "#173d31" : "#d6f3e3")
-      .replace("@greenLine", dark ? "#2a5445" : "#a9dac1")
-      .replace("@statText", dark ? "#d9d9e0" : "#464652")
-      .replace("@orange", updateOrange())
+      .replace("@managerInk", managerInk())
+      .replace("@silverWash", cards.silverWash)
+      .replace("@silverLine", cards.silverLine)
+      .replace("@orangeWash", cards.orangeWash)
+      .replace("@orangeLine", cards.orangeLine)
+      .replace("@greenWash", cards.greenWash)
+      .replace("@greenLine", cards.greenLine)
+      .replace("@statText", cards.label)
+      .replace("@orange", cards.orange)
       .replace("@progressStart", dark ? "#fa319f" : "#a5235e")
       .replace("@progressEnd", dark ? "#ff963f" : "#ae431b")
       .replace("@highlight", c.highlight);
@@ -514,11 +584,13 @@ QPushButton *button(const QString &text, const QString &icon,
   b->setAutoDefault(false);
   b->setFocusPolicy(Qt::StrongFocus);
   if (!icon.isEmpty()) {
-    auto fg = style == "manager"   ? managerInk
-              : style == "primary" ? "#ffffff"
-              : style == "icon" || style == "nav" || style == "quiet"
-                  ? colors().secondary
-                  : colors().text;
+    auto fg = colors().text;
+    if (style == "manager" || (style == "primary" && isSpectrum()))
+      fg = managerInk();
+    else if (style == "primary")
+      fg = "#ffffff";
+    else if (style == "icon" || style == "nav" || style == "quiet")
+      fg = colors().secondary;
     b->setIcon(glyph(icon, fg));
     int size = px(text.isEmpty() ? 16 : 15);
     b->setIconSize({size, size});

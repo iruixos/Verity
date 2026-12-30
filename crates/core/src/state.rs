@@ -670,6 +670,18 @@ pub enum Theme {
     System,
     Light,
     Dark,
+    Spectrum,
+}
+
+/// Stored independently so switching away from Spectrum keeps the user's accent.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpectrumAccent {
+    Blue,
+    #[default]
+    Purple,
+    Pink,
+    Coral,
+    Tangerine,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -716,6 +728,7 @@ pub struct Settings {
     pub close_to_tray: bool,
     pub notifications: bool,
     pub theme: Theme,
+    pub spectrum_accent: SpectrumAccent,
     pub tray_scale: WindowScale,
     pub manager_scale: WindowScale,
     pub time_format: TimeFormat,
@@ -730,6 +743,7 @@ impl Default for Settings {
             close_to_tray: true,
             notifications: true,
             theme: Theme::System,
+            spectrum_accent: SpectrumAccent::default(),
             tray_scale: WindowScale::default(),
             manager_scale: WindowScale::default(),
             time_format: TimeFormat::System,
@@ -737,9 +751,39 @@ impl Default for Settings {
         }
     }
 }
+// 0.1.2 treats an unknown theme as corruption of the whole profile. Keep
+// its three theme names on disk so opening the previous AppImage after a
+// rollback preserves update channels, holds, login and notification choices.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct StoredSettings {
+    #[serde(flatten)]
+    values: Settings,
+    spectrum: bool,
+}
+
 impl Settings {
+    pub(crate) fn persist(&self, paths: &Paths) -> Result<()> {
+        if self.theme != Theme::Spectrum {
+            return store(&paths.settings(), self);
+        }
+        let mut values = self.clone();
+        values.theme = Theme::Dark;
+        store(
+            &paths.settings(),
+            &StoredSettings {
+                values,
+                spectrum: true,
+            },
+        )
+    }
+
     pub fn read(paths: &Paths) -> Result<Self> {
-        let mut s: Self = load(&paths.settings(), 128 * 1024)?;
+        let profile: StoredSettings = load(&paths.settings(), 128 * 1024)?;
+        let mut s = profile.values;
+        if profile.spectrum && s.theme == Theme::Dark {
+            s.theme = Theme::Spectrum;
+        }
         if s.schema == 0 {
             s.schema = 1;
         }
@@ -798,7 +842,7 @@ impl Settings {
             let mut next = self.clone();
             next.startup = false;
             sync_parent(&path)?;
-            store(&paths.settings(), &next)?;
+            next.persist(paths)?;
             *self = next;
             Ok(())
         })();
@@ -827,7 +871,7 @@ impl Settings {
         if login_changed {
             paths.set_login(self.startup)?;
         }
-        if let Err(e) = store(&paths.settings(), self) {
+        if let Err(e) = self.persist(paths) {
             if login_changed {
                 paths.set_login(old.startup)?;
             }
@@ -1085,6 +1129,57 @@ mod tests {
         assert!(p.verify_current_image().is_err());
         assert!(p.set_login(true).is_err());
     }
+    #[test]
+    fn spectrum_is_opt_in_and_preserves_the_accent_and_older_preferences() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::sandbox(tmp.path());
+        assert_eq!(Settings::default().theme, Theme::System);
+        for original in ["System", "Light", "Dark"] {
+            let old_profile = serde_json::json!({
+                "theme":original, "interval":120, "time_format":"24-hour",
+                "tray_scale":125, "manager_scale":150, "notifications":false,
+                "apps":{"Vocum":{"previews":true}}
+            });
+            store(&paths.settings(), &old_profile).unwrap();
+            let old = Settings::read(&paths).unwrap();
+            assert_eq!(serde_json::to_value(old.theme).unwrap(), original);
+            assert_eq!(old.spectrum_accent, SpectrumAccent::Purple);
+            let mut settings = old.clone();
+            for name in ["Blue", "Purple", "Pink", "Coral", "Tangerine"] {
+                let accent = serde_json::from_value(serde_json::json!(name)).unwrap();
+                for theme in [Theme::Spectrum, old.theme] {
+                    let previous = settings.clone();
+                    settings.theme = theme;
+                    settings.spectrum_accent = accent;
+                    settings.save(&paths, &previous).unwrap();
+                    let stored: serde_json::Value = load(&paths.settings(), 128 * 1024).unwrap();
+                    let legacy = if theme == Theme::Spectrum {
+                        "Dark"
+                    } else {
+                        original
+                    };
+                    assert_eq!(stored["theme"], legacy);
+                    assert_eq!(stored["spectrum"] == true, theme == Theme::Spectrum);
+                    let saved = Settings::read(&paths).unwrap();
+                    assert_eq!(
+                        saved,
+                        Settings {
+                            theme,
+                            spectrum_accent: accent,
+                            ..old.clone()
+                        }
+                    );
+                    assert_eq!(
+                        serde_json::to_value(saved).unwrap()["spectrum_accent"],
+                        name
+                    );
+                }
+            }
+        }
+        assert!(serde_json::from_str::<Theme>(r#""Unknown""#).is_err());
+        assert!(serde_json::from_str::<SpectrumAccent>(r##""#112233""##).is_err());
+    }
+
     #[test]
     fn clock_preferences_round_trip_and_preserve_older_settings() {
         let tmp = tempfile::tempdir().unwrap();

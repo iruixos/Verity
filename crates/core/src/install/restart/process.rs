@@ -486,7 +486,7 @@ mod tests {
     #[test]
     fn abandoned_handoff_closes_socket_and_reaps_the_helper() {
         let (desktop, mut peer) = UnixStream::pair().unwrap();
-        let helper = Command::new("/usr/bin/sleep").arg("30").spawn().unwrap();
+        let helper = Command::new("sleep").arg("30").spawn().unwrap();
         let pid = rustix::process::Pid::from_raw(helper.id() as i32).unwrap();
         drop(Prepared {
             socket: desktop,

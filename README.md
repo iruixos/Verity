@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/readme-header-0.1.2.png" alt="Verity 0.1.2" width="100%" />
+  <img src="docs/readme-header-0.1.3.png" alt="Verity 0.1.3" width="100%" />
 </h1>
 
 <p align="center">
@@ -14,29 +14,31 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/panel.png" alt="Verity tray panel showing application versions and available actions" width="382" />
+  <img src="docs/images/panel.png" alt="Verity tray panel in Spectrum showing four up-to-date applications" width="382" />
 </p>
 
 Verity checks [LinkWatch](https://github.com/iruixos/LinkWatch), [Vocum](https://github.com/iruixos/Vocum), [DiskLens](https://github.com/iruixos/DiskLens) and itself for new releases. Review a single update, approve several together or install a missing app.
 
-**Stable · 0.1.2 · Linux x86-64**
+**Stable · 0.1.3 · Linux x86-64**
+
+Choose **Settings → General → Appearance → Spectrum** for the colours shown above. The yellow tray warning now stays still, and Plasma update notifications carry the Verity logo.
 
 [Get started](#get-started) · [Updating Verity](#updating-verity) · [Release notes](RELEASE_NOTES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Security](docs/SECURITY.md) · [Build and packaging](docs/PACKAGING.md)
 
 ## Get started
 
-The primary download is **`Verity-0.1.2-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.2` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
+The primary download is **`Verity-0.1.3-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.3` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
 
 1. Download the AppImage, `SHA256SUMS` and `SHA256SUMS.sig` into an empty folder.
 2. Verify the [publisher signature and the exact file](docs/SECURITY.md#verify-a-release). A checksum alone is insufficient.
 3. From that folder, run as your regular desktop user.
 
 ```sh
-chmod u+x ./Verity-0.1.2-x86_64.AppImage
-./Verity-0.1.2-x86_64.AppImage
+chmod u+x ./Verity-0.1.3-x86_64.AppImage
+./Verity-0.1.3-x86_64.AppImage
 ```
 
-No FUSE support? Run `./Verity-0.1.2-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
+No FUSE support? Run `./Verity-0.1.3-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
 
 **Optional desktop shortcut** — In Settings, choose **Application menu → Add** and review the paths. Remove the shortcut before moving the image to a different path. Start at login is separate and off by default. Enable it from the copy you want to keep, after moving or integrating the AppImage. If the desktop has no tray, reopen the image or shortcut to reach the running instance.
 
@@ -46,7 +48,7 @@ No FUSE support? Run `./Verity-0.1.2-x86_64.AppImage --appimage-extract-and-run`
 
 **Coming from 0.1.0 or 0.1.1?** Use **Quit Verity** and update once through your existing installation method. For a standalone AppImage, verify the new download and keep the same path, including the filename, so shortcuts still work. For Gear Lever, replace the existing entry there. Reopen Verity and check **About**. Your settings and history carry over.
 
-Starting with **0.1.2**, an eligible running AppImage can install a **newer** signed release and reopen the manager.
+Starting with **0.1.2**, an eligible running AppImage can install a newer signed release and reopen the manager.
 
 1. Choose **Check now**, then **Review** beside Verity. Check the version, owner and full destination path. Only the copy you opened can update itself.
 2. Choose **Update and restart**. Verity downloads and checks the new build while the current one stays open. If you chose **Update all and restart**, the other applications go first.
@@ -67,7 +69,8 @@ No scheduled check installs an update. A package, unverified file or unsupported
 - Open **Settings** to jump to **General**, **Release channels and installations** or **Downloads and verification**. On a narrow screen use the Settings menu. Under **Release channels and installations**, choose a channel directly. Select an app’s name or chevron to reveal its checks, pause controls and installation options. Saving keeps your place.
 - Under **Settings → General → Time format**, choose **System** (the default), **12-hour** or **24-hour**. This changes the clock throughout Verity. Dates and time zones stay local.
 - In **Settings**, set **Tray window scale** and **Main window scale** independently to 100%, 125%, 150%, 175% or 200%. These apply on top of desktop scaling. The manager opens with room for the Applications list and About where space allows. Long settings, large text and small displays can still require scrolling.
-- Choose System, Light or Dark. Use Tab, Shift+Tab, Space and Enter to navigate. Escape dismisses the panel. F5 checks releases, Ctrl+, opens settings, Ctrl+W closes the window, and Ctrl+Q quits Verity. In About, focus or hover over the animated iruixos box and activate it to visit [iruixos.com](https://iruixos.com). The box stays still when the desktop requests reduced motion.
+- Under **Settings → General → Appearance**, choose **System** (the default), **Light**, **Dark** or **Spectrum**. Spectrum uses the indigo surfaces and gradients of the iruixos Plasma theme on any supported desktop. Choose **Blue**, **Purple** (default), **Pink**, **Coral** or **Tangerine** under **Spectrum accent**. The selection applies to Verity alone and survives switching themes.
+- Use Tab, Shift+Tab, Space and Enter to navigate. Escape dismisses the panel. F5 checks releases, Ctrl+, opens settings, Ctrl+W closes the window, and Ctrl+Q quits Verity. In About, focus or hover over the animated iruixos box and activate it to visit [iruixos.com](https://iruixos.com). The box stays still when the desktop requests reduced motion.
 
 ![Management window with installation status and available actions](docs/images/manager.png)
 
@@ -81,7 +84,9 @@ Screenshots show example installations and releases in a private test profile.
 | --- | --- |
 | Verity mark | Open the panel to see the last check and individual release status. |
 | Orange up arrow | Review the available updates. Use **Update all** to review eligible copies together. |
-| Yellow caution sign | Open the panel to check for a separate review, failed action, missing tracked copy or settings warning. This indicator takes priority over the arrow. |
+| Yellow caution sign | Open the panel to check for a separate review, failed action, missing tracked copy or settings warning. The steady triangle takes priority over the arrow. |
+
+Update notifications include the Verity logo, even for a standalone AppImage. Select the notification to open Applications. The desktop controls how long the popup stays visible and whether to keep it in notification history.
 
 The tooltip includes the number of updates and how many are ready. **View history** takes you to the newest unread failure. Expand a History entry with a click, Space or Enter to see the file path, verification result and any error. Opening a failed entry acknowledges its alert and preserves the record. A successful retry on that copy also clears the alert. Other warnings stay visible until handled.
 

@@ -214,11 +214,14 @@ void Shell::paintTheme() {
     zoom = level;
     fitManager(true);
   }
-  auto theme = val(state.value("settings").toObject(), "theme", "System");
+  const auto settings = state["settings"].toObject();
+  const auto theme = val(settings, "theme", "System");
   const bool systemDark = portalScheme ? portalScheme == 1 : initialDark;
-  const bool dark = theme == "Dark" || (theme == "System" && systemDark);
-  if (qApp->styleSheet().isEmpty() || isDark() != dark)
-    appearance(dark);
+  const bool spectrum = theme == "Spectrum";
+  const bool dark =
+      spectrum || theme == "Dark" || (theme == "System" && systemDark);
+  appearance(dark,
+             spectrum ? val(settings, "spectrum_accent", "Purple") : QString());
 }
 void Shell::activate(QString mode) {
   if (mode == "background")
@@ -393,27 +396,34 @@ void Shell::updateTray() {
     tray.setIcon(trayIcon(next));
   }
   if (notifier)
-    notifier->update(next == Badge::Attention);
+    notifier->update();
 }
 void Shell::notify(const QString &text) {
+  auto fallback = [this, text] {
+    if (QSystemTrayIcon::supportsMessages())
+      tray.showMessage("Verity · Updates available", text,
+                       QIcon(":/verity-mark.svg"));
+  };
   auto bus = QDBusConnection::sessionBus();
+  // A disconnected bus can return an already finished call without a signal.
+  if (!bus.isConnected()) {
+    fallback();
+    return;
+  }
   auto msg = QDBusMessage::createMethodCall(
       "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
       "org.freedesktop.Notifications", "Notify");
-  msg << QString("Verity") << uint(0) << QString("org.iruixos.verity")
+  msg << QString("Verity") << uint(0) << QString()
       << QString("Updates available") << text.toHtmlEscaped()
-      << QStringList{"default", "Open Verity"}
-      << QVariantMap{{"desktop-entry", "org.iruixos.verity"},
-                     {"category", "software-update.available"}}
-      << 8000;
+      << QStringList{"default", "Open Verity"} << notificationHints() << 8000;
   auto watch = new QDBusPendingCallWatcher(bus.asyncCall(msg, 2500), this);
   connect(watch, &QDBusPendingCallWatcher::finished, this,
-          [this, text](QDBusPendingCallWatcher *w) {
+          [this, fallback](QDBusPendingCallWatcher *w) {
             QDBusPendingReply<uint> result = *w;
             if (!result.isError())
               lastNotification = result.value();
-            else if (QSystemTrayIcon::supportsMessages())
-              tray.showMessage("Verity · Updates available", text);
+            else
+              fallback();
             w->deleteLater();
           });
 }

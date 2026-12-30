@@ -2,6 +2,7 @@
 """Black-box XEmbed and trayless tests inside an offline, disposable build root."""
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -17,7 +18,12 @@ p.add_argument("--edge", choices=["bottom", "left", "right", "top", "none"], def
 p.add_argument(
     "--fuse", action="store_true", help="Require a real AppImage mount in an isolated guest"
 )
+p.add_argument(
+    "--notification", action="store_true", help="Exercise the Qt XEmbed balloon without a bus"
+)
 args = p.parse_args()
+if args.notification and args.edge == "none":
+    p.error("The Qt fallback needs an XEmbed tray.")
 assert __debug__ and os.environ.get("VERITY_ISOLATED_X11") == "1", (
     "Run only inside the disposable offline environment"
 )
@@ -80,6 +86,39 @@ def find(kind):
     return None
 
 
+def seed_notification(home):
+    # A future release with no assets can trigger a reminder but cannot install.
+    now = int(time.time())
+    preferences = {
+        "theme": "Dark",
+        "interval": 0,
+        "notifications": True,
+        "apps": {"Verity": {"snooze_until": now + 4}},
+    }
+    tag = "release-9.0.0"
+    release = {
+        "id": 42,
+        "tag_name": tag,
+        "name": None,
+        "prerelease": False,
+        "draft": False,
+        "assets": [],
+        "html_url": "https://github.com/iruixos/Verity/releases/tag/" + tag,
+        "published_at": "2026-12-28T18:00:00Z",
+        "body": "Test case",
+    }
+    record = {
+        "checked": now,
+        "error": None,
+        "previews": False,
+        "snapshot": {"release": release, "proof": None, "blocked": None},
+    }
+    cache = home / ".cache/org.iruixos.verity/github-v1.json"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"records": {"Verity": record}}))
+    (home / ".config/org.iruixos.verity/settings.json").write_text(json.dumps(preferences))
+
+
 def key(*keys):
     call("xdotool", "key", "--clearmodifiers", *keys)
     time.sleep(0.42 if args.fuse else 0.15)
@@ -108,6 +147,10 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as cleanup:
     (config / "settings.json").write_text('{"theme":"Dark","interval":0,"notifications":false}\n')
     os.environ.update(
         HOME=tmp,
+        XDG_CONFIG_HOME=str(home / ".config"),
+        XDG_CACHE_HOME=str(home / ".cache"),
+        XDG_DATA_HOME=str(home / ".local/share"),
+        XDG_STATE_HOME=str(home / ".local/state"),
         XDG_RUNTIME_DIR=tmp,
         DISPLAY=":93",
         QT_QPA_PLATFORM="xcb",
@@ -130,6 +173,8 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as cleanup:
     elif edge != "none":
         raise RuntimeError("Side and top panels require trayer")
     time.sleep(1.6 if args.fuse else 0.45)
+    if args.notification:
+        seed_notification(home)
     proc = start(*binary, "--background")
     until(lambda: (home / "org.iruixos.verity").is_socket(), "single-instance server")
     if args.fuse:
@@ -144,6 +189,19 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as cleanup:
         x, y, w, h = until(lambda: find("tray"), "tray icon")
 
         assert 0 <= x <= width - w and 0 <= y <= height - h, (x, y, w, h, width, height)
+
+        if args.notification:
+            # No other Verity surface should be visible except the embedded icon.
+            def balloon():
+                return next((v for v in windows() if 120 < v[2] < 570 and 36 < v[3] < 258), None)
+
+            bx, by, bw, bh = until(balloon, "Qt notification", timeout=18)
+            call("xdotool", "mousemove", str(bx + bw // 2), str(by + bh // 2), "click", "1")
+            until(lambda: find("manager"), "Applications from Qt notification")
+            assert proc.poll() is None
+            key("ctrl+w")
+            until(lambda: not find("manager") and not balloon(), "dismissed Qt notification")
+            print("PASS notification without D-Bus and click to open Applications", flush=True)
 
         def click(n):
             call("xdotool", "mousemove", str(x + w // 2), str(y + h // 2), "click", str(n))

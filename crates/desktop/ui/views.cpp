@@ -177,10 +177,13 @@ public:
     p.scale(width() / 48., height() / 30.);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
-    p.setBrush(isChecked() ? QColor(isDark() ? "#ce387f" : "#b32e6d")
-                           : QColor(isDark() ? "#767682" : "#73737f"));
+    if (isSpectrum())
+      p.setBrush(isChecked() ? QColor(selectionColor()) : QColor("#9faad3"));
+    else
+      p.setBrush(isChecked() ? QColor(isDark() ? "#ce387f" : "#b32e6d")
+                             : QColor(isDark() ? "#767682" : "#73737f"));
     p.drawRoundedRect(QRectF(4, 4, 40, 22), 11, 11);
-    p.setBrush(Qt::white);
+    p.setBrush(isSpectrum() ? QColor("#0a0b16") : Qt::white);
     p.drawEllipse(QRectF(isChecked() ? 25 : 7, 7, 16, 16));
     if (hasFocus()) {
       p.setPen(QPen(QColor(colors().highlight), 2));
@@ -386,6 +389,8 @@ QWidget *Shell::panelView() {
 
   auto main = column(nullptr, 0, 7);
   main->setContentsMargins(px(12), 0, px(12), 0);
+  if (isSpectrum())
+    main->addWidget(frame("spectrumRule"));
   auto summary = frame("summary");
   auto s = line(summary, 10, 8);
   int n = state.value("pending").toInt(),
@@ -485,7 +490,7 @@ QWidget *Shell::panelView() {
   auto open =
       button("Open application manager", "cube", "manager",
              "Open application manager", [this] { navigate("Applications"); });
-  auto arrow = symbol("arrow", 16, managerInk);
+  auto arrow = symbol("arrow", 16, managerInk());
   arrow->setAttribute(Qt::WA_TransparentForMouseEvents);
   auto direction = line(open, 0, 0);
   direction->setContentsMargins(0, 0, px(11), 0);
@@ -810,7 +815,14 @@ QWidget *Shell::managerView() {
           "backups stay in place.",
           "Clear history", [this] { command("clearHistory"); });
     }));
-  main->addLayout(head);
+  if (isSpectrum()) {
+    auto header = column(nullptr, 0, small ? 5 : 8);
+    header->addLayout(head);
+    header->addWidget(frame("spectrumRule"));
+    main->addLayout(header);
+  } else {
+    main->addLayout(head);
+  }
   if (page == "Applications" && state["unreadFailures"].toInt())
     main->addWidget(failureLink());
   if (!notice.isEmpty() || !warningText().isEmpty())
@@ -1036,12 +1048,38 @@ QWidget *Shell::settings() {
          "Notify once for each new available version.");
   toggle("close_to_tray", "Keep running when closed",
          "Continue monitoring when the manager closes.");
-  QStringList themes{"System", "Light", "Dark"};
+  const QStringList themes{"System", "Light", "Dark", "Spectrum"};
   entry(general,
         settingRow(
             "Appearance", "Follow the desktop or choose a theme.",
             combo("Appearance", themes, themes.indexOf(val(s, "theme")),
                   [this, themes](int i) { setting("theme", themes.at(i)); })));
+  if (isSpectrum()) {
+    QStringList names;
+    for (const auto &accent : spectrumAccents())
+      names.append(accent.name);
+    auto accents = combo(
+        "Spectrum accent", names,
+        names.indexOf(val(s, "spectrum_accent", "Purple")),
+        [this, names](int i) { setting("spectrum_accent", names.at(i)); });
+    const int size = px(14);
+    accents->setIconSize({size, size});
+    for (int i = 0; i < names.size(); ++i) {
+      QPixmap dot(64, 64);
+      dot.fill(Qt::transparent);
+      QPainter painter(&dot);
+      painter.setRenderHint(QPainter::Antialiasing);
+      // Keep the selected dot visible against its own highlight colour.
+      painter.setPen(QPen(QColor(colors().canvas), 5));
+      painter.setBrush(QColor(spectrumAccents().at(i).swatch));
+      painter.drawEllipse(QRectF(5, 5, 54, 54));
+      painter.end();
+      accents->setItemIcon(i, QIcon(dot));
+    }
+    entry(general,
+          settingRow("Spectrum accent",
+                     "Highlight selections and switches in Verity.", accents));
+  }
   auto scale = [&](const QString &key, const QString &title,
                    const QString &detail) {
     const QStringList levels{"100%", "125%", "150%", "175%", "200%"};

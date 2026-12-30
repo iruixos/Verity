@@ -1,8 +1,20 @@
 # Linux compatibility
 
-**Qualification date 29 December 2026 · Verity 0.1.2 · x86-64**
+**Qualification date 29 December 2026 · Verity 0.1.3 · x86-64**
 
 “Tested” covers the specific scenario shown in the table. “Partial” means only the listed components were exercised. “Untested” means a proposed route only. A successful package extraction does not establish installation, upgrade or removal on the host. No complete distribution and physical desktop combination has received unrestricted end-to-end certification.
+
+## Verity 0.1.3
+
+| Scenario | Validation | Scope |
+| --- | --- | --- |
+| Spectrum and interface scaling | Tested in isolation | The Qt test driver exercised five accents, switching themes, keyboard focus, menus, saved choices and independent window scales. Desktop preference tests used both portal APIs. |
+| KDE Plasma Wayland | Tested in isolation | Real Plasma shell on virtual KWin outputs. Checked the notification logo in popups and retained history, activation, tray artwork and a steady caution badge. Plasma may omit history for unregistered applications under its default policy. |
+| X11 notifications | Tested in isolation | The bundled Qt 6.4 XEmbed fallback showed the Verity mark and opened Applications on click with no session bus and with a bus lacking a notification service. A desktop without either a tray or a notification service can still use the manager. |
+| AppImage restart | Tested in isolation | Temporary standalone copies and the audited Gear Lever Flatpak, offline release fixtures and startup failure recovery. The live 0.1.2 to 0.1.3 update needs the public release. |
+| Debian 12 and Fedora 44 packages | Tested in isolation | APT and DNF5 installation, package ownership and file verification, X11 activation, reinstall and removal in diskless guests. These tests do not qualify the full GNOME or KDE desktops on those distributions. |
+| Arch package | Partial | Local recipe build, package metadata, file inventory and a Wayland run with the packaged executable on Qt 6.12 on a CachyOS host. A clean Arch installation remains untested. |
+| Non-Plasma notification centres, immutable hosts and physical multi-monitor setups | Untested for this revision | Placement, history retention and rendering depend on the host. The manager remains available without a tray. |
 
 ## Verity 0.1.2
 
@@ -11,7 +23,7 @@
 | Standalone restart on KWin Wayland | Tested in isolation | Real Qt, StatusNotifierWatcher, a private desktop bus and disposable signed AppImages in extraction mode. Single, batch, companion-first and early exit recovery. |
 | Gear Lever 4.6.2 on Wayland | Tested in isolation | The [audited Flatpak](GEAR-LEVER.md) replaced and restored an integrated test entry through its own CLI. Other revisions remain unqualified. |
 | Debian 12 X11 / Openbox | Tested in isolation | Both extraction and a real FUSE mount in a diskless guest, including a new manager process and recovery after an early exit. |
-| Public update from 0.1.2 to a later release | Untested | Requires a future signed release. Restart trials used disposable identities and a local release feed. 0.1.1 requires one manual upgrade. |
+| Public update from 0.1.2 to a later release | Untested | At 0.1.2 qualification, restart trials used disposable identities and a local release feed. 0.1.1 requires one manual upgrade. |
 | Native packages, immutable system files and other managers | External updates | Verity never replaces these. An eligible user-owned AppImage on an image-based OS still needs host testing. |
 | Other desktops and filesystems | Untested for self-update | A session that terminates the whole application group at exit may interrupt the handoff. Some security policies block executable memory files or process inspection. Use the original method if in-app replacement is unavailable. |
 

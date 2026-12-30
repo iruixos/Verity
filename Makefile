@@ -15,6 +15,7 @@ check:
 	$(CARGO) fmt --all --check
 	$(CARGO) clippy --locked --workspace --all-targets --all-features -- -D warnings
 	$(PYTHON) -IB tests/launcher.py
+	$(PYTHON) -IB tests/contrast.py
 	appstreamcli validate --no-net packaging/linux/*.xml
 stage:
 	@test -n "$(DESTDIR)" || (echo "Set DESTDIR to an empty staging directory"; exit 1)

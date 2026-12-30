@@ -1155,6 +1155,72 @@ static void exerciseAlerts(Shell *s) {
              "visibility and clock";
 }
 
+static void exerciseSpectrum(Shell *s) {
+  click(s->manager, "nav-Settings");
+  auto control = [&](const QString &name) -> QComboBox * {
+    for (auto combo : s->manager->findChildren<QComboBox *>())
+      if (combo->isVisible() && combo->accessibleName() == name)
+        return combo;
+    return nullptr;
+  };
+  auto choose = [&](const QString &name, const QString &option,
+                    const QString &key, const QString &shot = {}) {
+    auto box = control(name);
+    auto sc = s->manager->findChild<QScrollArea *>();
+    require(box && sc && box->findText(option) >= 0, name + " option");
+    sc->ensureWidgetVisible(box);
+    box->setFocus();
+    box->showPopup();
+    QTest::qWait(45);
+    auto view = box->view();
+    const auto item = [&](int i) {
+      return view->visualRect(box->model()->index(i, 0));
+    };
+    require(view->isVisible() && item(0).top() >= 0 &&
+                item(box->count() - 1).bottom() < view->viewport()->height() &&
+                view->verticalScrollBar()->maximum() == 0,
+            name + " menu clipped");
+    if (!shot.isEmpty())
+      capture(view->window(), shot);
+    QTest::mouseClick(view->viewport(), Qt::LeftButton, {},
+                      item(box->findText(option)).center());
+    waitFor([&] { return s->state["settings"].toObject()[key] == option; },
+            "appearance setting");
+    require(control(name) && control(name)->currentText() == option,
+            name + " refreshed");
+  };
+  require(!control("Spectrum accent"), "no accent outside Spectrum");
+  choose("Appearance", "Spectrum", "theme", "appearance-options");
+  auto box = control("Spectrum accent");
+  require(ui::isSpectrum() && ui::isDark() && box && box->count() == 5 &&
+              box->currentText() == "Purple",
+          "default Spectrum accent");
+  for (const auto &a : ui::spectrumAccents()) {
+    choose("Spectrum accent", a.name, "spectrum_accent",
+           a.name == "Blue" ? "spectrum-options" : "");
+    require(ui::colors().accent == a.link && ui::selectionColor() == a.swatch &&
+                qApp->palette().color(QPalette::Highlight) == QColor(a.swatch),
+            "Spectrum " + a.name);
+    capture(s->manager, "spectrum-settings-" + a.name);
+  }
+  choose("Appearance", "Dark", "theme");
+  require(!ui::isSpectrum() && !control("Spectrum accent") && ui::isDark(),
+          "return to original dark theme");
+  choose("Appearance", "Spectrum", "theme");
+  require(control("Spectrum accent") &&
+              control("Spectrum accent")->currentText() == "Tangerine",
+          "remember Spectrum accent");
+  choose("Spectrum accent", "Purple", "spectrum_accent");
+  click(s->manager, "nav-About");
+  capture(s->manager, "spectrum-about");
+  click(s->manager, "nav-Applications");
+  exerciseLayout(s, "spectrum");
+  s->setting("theme", "Light");
+  waitFor([&] { return !ui::isSpectrum() && !ui::isDark(); },
+          "restore light palette");
+  qInfo() << "PASS Spectrum, five accents, full menus, persistence and reset";
+}
+
 void runDriver(Shell *s) {
   using ui::val;
   waitFor([&] { return s->state.contains("kind"); }, "initial inventory");
@@ -1179,11 +1245,11 @@ void runDriver(Shell *s) {
             "portal dark and reduced");
     qInfo() << "PORTAL initial";
     waitFor([&] { return !ui::isDark() && !reduced(); }, "portal change");
-    s->setting("theme", "Dark");
-    waitFor([&] { return ui::isDark(); }, "manual override");
+    s->setting("theme", "Spectrum");
+    waitFor([&] { return ui::isSpectrum(); }, "manual override");
     qInfo() << "PORTAL override";
     waitFor([&] { return reduced(); }, "second signal");
-    require(ui::isDark(), "desktop must not reset override");
+    require(ui::isSpectrum(), "desktop must not reset override");
     s->requestQuit();
     click(s->popup, "Quit");
     return;
@@ -1460,8 +1526,10 @@ void runDriver(Shell *s) {
   if (find(s->manager, "Dismiss message"))
     click(s->manager, "Dismiss message");
   capture(s->manager, "light");
-  if (qEnvironmentVariableIsSet("VERITY_UI_CHOICES"))
+  if (qEnvironmentVariableIsSet("VERITY_UI_CHOICES")) {
     exerciseLayout(s, "light");
+    exerciseSpectrum(s);
+  }
   s->manager->close();
   require(!s->manager->isVisible(), "manager closes to background");
   s->activate("compact");

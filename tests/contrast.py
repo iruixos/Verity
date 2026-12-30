@@ -44,7 +44,7 @@ def ramp(a, b):
 
 
 assert __debug__
-for mode, token in enumerate(("graphite", "paper")):
+for mode, token in enumerate(("graphite", "paper", "spectrum")):
     palette = colors(theme.split("Colors " + token + " = {")[1].split("};")[0])
     assert len(palette) == 13
     (
@@ -65,22 +65,47 @@ for mode, token in enumerate(("graphite", "paper")):
     surfaces = [canvas, surface, panel, raised, tint]
     measure(token + " text and statuses", [text, secondary, accent, good, warn, danger], surfaces)
     measure(token + " focus and checkbox border", [focus, secondary, accent], surfaces, 3)
-    switches = colors(view.split("p.setBrush(isChecked()")[1].split("p.drawRoundedRect")[0])
-    assert len(switches) == 4
-    measure(token + " switch", [switches[mode], switches[mode + 2]], [panel, "#ffffff"], 3)
-    stops = [
-        colors(theme.split('replace("@progress' + key + '"')[1].split(")")[0])[mode]
-        for key in ("Start", "End")
-    ]
-    measure(token + " progress", ramp(*stops), [line], 3)
+    if token == "spectrum":
+        accents = colors(theme.split("QList<Accent> accents{")[1].split("};")[0])
+        assert len(accents) == 10
+        swatches, links = accents[::2], accents[1::2]
+        measure("Spectrum link and status accents", links, surfaces)
+        selection_ink = colors(theme.split("p.setColor(QPalette::HighlightedText,")[1])[0]
+        off = colors(view.split("QColor(selectionColor())")[1].split("else")[0])
+        knob = colors(view.split("p.setBrush(isSpectrum()")[1])[0]
+        measure("Spectrum switches", swatches + off, [panel, knob], 3)
+        measure("Spectrum selected text", [selection_ink], swatches)
+        ink = colors(theme.split("QString managerInk()")[1].split("}")[0])[0]
+        measure("Spectrum pressed actions", [ink], swatches)
+        checked = colors(theme.split("QCheckBox::indicator:checked")[-1].split(";")[0])
+        measure("Spectrum checkmark", ["#ffffff"], checked)
+        for kind in ("primary:enabled", "primary:enabled:hover", "progress"):
+            rule = "QProgressBar::chunk" if kind == "progress" else "QPushButton#" + kind
+            stops = colors(theme.split(rule + " {")[-1].split(";")[0])
+            assert len(stops) == 3
+            for a, b in zip(stops, stops[1:]):
+                if kind == "progress":
+                    measure("Spectrum progress", ramp(a, b), [line], 3)
+                else:
+                    measure("Spectrum " + kind, [ink], ramp(a, b))
+    else:
+        switches = colors(view.split("p.setBrush(isChecked()")[-1].split("p.drawRoundedRect")[0])
+        assert len(switches) == 4
+        measure(token + " switch", [switches[mode], switches[mode + 2]], [panel, "#ffffff"], 3)
+        stops = [
+            colors(theme.split('replace("@progress' + key + '"')[1].split(")")[0])[mode]
+            for key in ("Start", "End")
+        ]
+        measure(token + " progress", ramp(*stops), [line], 3)
     arrow = colors((root.parents[2] / "resources/symbols/down.svg").read_text())
     measure(token + " drop-down", arrow, [raised], 3)
-    stat_label = colors(theme.split('replace("@statText"')[1].split(")")[0])[mode]
-    orange = colors(theme.split("QString updateOrange()")[1].split("}")[0])[mode]
-    for key, number in (("silver", text), ("orange", orange), ("green", good)):
-        wash = colors(theme.split('replace("@' + key + 'Wash"')[1].split(")")[0])[mode]
+    cards = colors(theme.split("CardColors " + token + "Cards = {")[1].split("};")[0])
+    silver, _, orange_wash, _, green, _, stat_label, orange = cards
+    for key, wash, number in (
+        ("silver", silver, text), ("orange", orange_wash, orange), ("green", green, good)
+    ):
         measure(token + " " + key + " card", [stat_label, number], ramp(wash, panel))
-ink = colors((root / "shell.h").read_text().split("managerInk = ")[1])[0]
+ink = colors(theme.split("QString managerInk()")[1].split("}")[0])[1]
 for kind in ("manager", "manager:hover", "manager:pressed"):
     stops = colors(theme.split("QPushButton#" + kind + " {")[1].split(";")[0])
     assert len(stops) >= 2

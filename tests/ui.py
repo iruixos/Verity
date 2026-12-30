@@ -17,6 +17,7 @@ parser.add_argument("binary", type=Path)
 parser.add_argument("capture", type=Path)
 parser.add_argument("--fixtures", type=Path, help="optional audited release fixtures")
 parser.add_argument("--installed", action="store_true")
+parser.add_argument("--spectrum", action="store_true", help="start layout checks in Spectrum")
 parser.add_argument("--offline", action="store_true")
 parser.add_argument("--alerts", action="store_true", help="exercise clock, history and tray states")
 parser.add_argument(
@@ -44,6 +45,8 @@ if args.alerts:
     assert args.platform == "offscreen" and not (
         args.layout or args.transaction or args.fixtures or args.launch or args.links
     )
+if args.spectrum:
+    assert args.layout or args.alerts
 if args.layout:
     assert __debug__ and args.fixtures and args.platform == "offscreen"
     assert not (args.transaction or args.links or args.launch)
@@ -69,7 +72,9 @@ with tempfile.TemporaryDirectory(prefix="verity-ui-", dir="/tmp") as tmp:
     config = home / ".config/org.iruixos.verity"
     config.mkdir(parents=True)
     (config / "settings.json").write_text(
-        json.dumps({"interval": 0, "theme": "Dark", "notifications": False})
+        json.dumps(
+            {"interval": 0, "theme": "Spectrum" if args.spectrum else "Dark", "notifications": False}
+        )
     )
     env = os.environ.copy()
     for key in (
@@ -230,6 +235,9 @@ with tempfile.TemporaryDirectory(prefix="verity-ui-", dir="/tmp") as tmp:
         saved = json.loads((config / "settings.json").read_text())
         assert saved["time_format"] == "24-hour" and "reduce_motion" not in saved
         assert (saved["tray_scale"], saved["manager_scale"]) == (125, 150)
+        if args.spectrum:
+            assert saved["theme"] == "Dark" and saved["spectrum"]
+            assert saved["spectrum_accent"] == "Purple"
         assert len(list(path.glob("*.AppImage"))) == 4
         print("PASS independent scales persisted and installed files preserved")
     if args.launch:

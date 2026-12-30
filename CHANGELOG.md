@@ -1,3 +1,12 @@
+# Verity 0.1.3
+
+29 December 2026 · Linux x86-64
+
+- Choose **Spectrum** in **Settings → General → Appearance** for the colours of the iruixos Plasma theme. Choose Blue, Purple, Pink, Coral or Tangerine as the accent. Your existing appearance stays selected until you change it.
+- The yellow tray triangle stays still while a review or failure needs attention. The tooltip, review actions and orange update arrow keep their existing meanings.
+- Update notifications carry the original Verity logo. Standalone AppImages can show the logo in KDE Plasma without an installed theme icon.
+- Verity recognises the signed 0.1.2 AppImage offline. When Spectrum is selected, a previous copy can still read your update preferences using Dark.
+
 # Verity 0.1.2
 
 29 December 2026 · Linux x86-64

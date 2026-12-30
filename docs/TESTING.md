@@ -9,7 +9,6 @@ From the repository root with the [build dependencies](PACKAGING.md) available, 
 ```sh
 make test
 make check
-python3 -IB tests/contrast.py
 python3 -IB tests/signing.py
 cargo build --locked -p verity --features ui-tests
 shots=$(mktemp -d)
@@ -74,7 +73,7 @@ This exercise checks that Applications, About and the panel fit at normal size w
 
 Use a dedicated offline test root or VM. For X11 provide Xvfb, Openbox, xdotool, X11 utilities and trayer or stalonetray. In that root, set `VERITY_ISOLATED_X11=1` and run `python3 -IB tests/x11.py /absolute/path/to/verity --edge bottom`. Repeat with top, left, right and none. Pass the absolute AppImage path to test extraction. In a guest with real FUSE use `--fuse` to require and observe a mount.
 
-For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.2-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
+For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.3-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
 
 The AppImage pass also points a temporary login shortcut at a missing file in the test home. It checks Cancel, session dismissal, reviewed repair, reviewed opt-out and the ordinary startup switch. The Rust tests cover stale entries, changed settings, symlinks and a changed running AppImage. The desktop-entry test validates native desktop actions and the portable launcher separately.
 
@@ -85,6 +84,20 @@ For a window restoration regression test, use a throwaway Plasma profile at 125%
 Run `bash tests/launch.sh /absolute/path/to/ui-test-binary /absolute/path/to/LinkWatch-1.1.1-x86_64.AppImage` in the isolated X11 root with `VERITY_ISOLATED_X11=1`. This launches a real, verified fixture. The test checks the selected copy, a competing copy, a misleading launcher, the running lock and both **Show** buttons targeting the original window.
 
 The separate Plasma exercise used an offline process namespace, temporary home, KWin’s virtual output, AT-SPI and signed LinkWatch 1.1.2 system-Qt, DiskLens 1.1.1 and Vocum 1.3.0 Beta 16 system-libraries AppImages. Each Show action had to return focus to the original window with the same PID. Terminating each private process restored Launch. Repeating the trial with all three executables started outside Verity exercised external discovery. Closing just DiskLens’s first-run dialog kept it marked running. Closing its main window restored Launch. These trials exercise process handling and window focus. They do not certify the apps' hardware features.
+
+## 0.1.3 appearance and notification coverage
+
+`make check` measures theme contrast, including all five Spectrum accents, the gradient buttons and progress indicator. The regular offscreen driver opens the Appearance menu, selects each named accent, switches away and back, and captures the tray, manager, About and restart dialogs. Run the layout and alert cases in Spectrum as well.
+
+```sh
+python3 -IB tests/ui.py target/debug/verity "$shots/spectrum" --spectrum --fixtures "$VERITY_TEST_ARTIFACTS" --layout 1366x768
+python3 -IB tests/ui.py target/debug/verity "$shots/alerts" --spectrum --alerts
+```
+
+- In an isolated profile, select Spectrum, restart and check the saved selection. A 0.1.2 copy opening that profile should use Dark and retain update settings. The portal tests change the system scheme while Spectrum is selected.
+- In the isolated X11 setup, add `--notification` to the bottom-edge run to test a synthetic reminder with the session bus disconnected. The Qt XEmbed balloon should open Applications when clicked. On the bundled Qt 6.4 runtime also check that the logo and dark text remain visible on the light balloon.
+- The Wayland test above validates the registered notification image, D-Bus identity, default action and once-per-release behaviour. It samples the normal icon while a warning persists and checks `Active`, the yellow badge and empty attention properties.
+- On Plasma, repeat with a standalone AppImage, a Gear Lever entry and a native build. Trigger a test update and inspect the popup and the notification centre at 100% and fractional scale in dark and light appearances. Allow history for unregistered applications in the test profile if necessary. Look for a single Verity mark and a steady tray triangle. Activate the notification and check that Applications opens in the original process.
 
 ## 0.1.2 restart coverage
 

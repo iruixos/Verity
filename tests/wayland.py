@@ -47,7 +47,7 @@ class Notifications(dbus.service.Object):
     @dbus.service.method(api, in_signature="susssasa{sv}i", out_signature="u")
     def Notify(self, app, replace, icon, summary, body, actions, hints, timeout):
         if app == "Verity":
-            self.received.append((str(app), str(body), list(actions), dict(hints)))
+            self.received.append((str(icon), str(summary), str(body), list(actions), dict(hints)))
         return 47
 
     @dbus.service.method(api, in_signature="", out_signature="as")
@@ -186,6 +186,40 @@ def check_reactivation(cmd, pid, env, log):
 def run(binary, number):
     with open(f"client-{number}.log", "w") as log:
         run_session(binary, log)
+
+
+def steady_warning(properties):
+    """The ordinary tray image carries the triangle without requesting animation."""
+    assert properties["Status"] == "Active"
+    assert not properties["AttentionIconName"] and not properties["AttentionIconPixmap"]
+    assert not properties["AttentionMovieName"]
+    icons = properties["IconPixmap"]
+    assert icons
+    yellow = bytes.fromhex("ffffda49")
+    assert any(w >= 32 for w, _, _ in icons)
+    for w, h, data in icons:
+        assert w == h and len(data) == 4 * w * h
+        # StatusNotifierItem uses big-endian ARGB. Check the yellow badge at
+        # several sizes, independently of the tooltip and the notification.
+        if w >= 32:
+            pixels = bytes(data)
+            assert any(pixels[i : i + 4] == yellow for i in range(0, len(pixels), 4))
+
+
+def notification_mark(hint):
+    width, height, stride, alpha, depth, channels, data = hint
+    assert 64 <= width == height <= 128 and alpha and depth == 8 and channels == 4
+    assert stride == width * 4 and len(data) == height * stride
+    # Notifications use RGBA with straight alpha, unlike the SNI pixmaps.
+    rgba = bytes(data)
+    pixels = list(zip(rgba[0::4], rgba[1::4], rgba[2::4], rgba[3::4]))
+    assert pixels[0][3] == pixels[-1][3] == 0
+    opaque = [(r, g, b) for r, g, b, a in pixels if a == 255]
+    assert width * height // 8 < len(opaque) < width * height // 2
+    assert all(r >= 230 for r, g, b in opaque)
+    assert any(b > g + 50 for r, g, b in opaque)
+    assert any(g > b + 35 for r, g, b in opaque)
+    assert any(0 < a < 150 and r > 220 for r, g, b, a in pixels)
 
 
 def run_session(binary, log):
@@ -445,15 +479,15 @@ def run_session(binary, log):
             assert different != saved
             login.write_bytes(different)
             press(app(), "Review login shortcut")
-            until(lambda: prop("Status") == "NeedsAttention", "login attention")
-            assert prop("AttentionIconPixmap") == prop("IconPixmap") != images
+            until(lambda: prop("IconPixmap") != images, "login caution badge")
+            steady_warning(item.GetAll("org.kde.StatusNotifierItem", dbus_interface=props))
             press(app(), "Cancel")
             assert login.read_bytes() == different
             dismiss = "Dismiss login notice for this session"
             press(app(), dismiss)
             assert not find(app(), dismiss) and login.read_bytes() == different
-            until(lambda: prop("Status") == "Active", "attention cleared")
-            assert prop("IconPixmap") == images and not prop("AttentionIconPixmap")
+            until(lambda: prop("IconPixmap") == images, "caution cleared")
+            assert prop("Status") == "Active" and not prop("AttentionIconPixmap")
             press(app(), "Review start at login")
             press(app(), "Confirm login shortcut change")
             until(lambda: login.read_bytes() == saved, "reviewed login target")
@@ -526,7 +560,10 @@ def notification_check(binary):
         try:
             until(lambda: notifications.received, "native notification", timeout=10)
             assert len(notifications.received) == 1
-            _name, text, actions, hints = notifications.received[0]
+            icon, title, text, actions, hints = notifications.received[0]
+            assert not icon and title == "Updates available"
+            assert hints["category"] == "software-update.available"
+            notification_mark(hints["image-data"])
             assert (
                 text == "Verity " + tag.removeprefix("release-")
                 and actions == ["default", "Open Verity"]
@@ -536,11 +573,15 @@ def notification_check(binary):
             interface = "org.kde.StatusNotifierItem"
             item = call(dest, "/" + path, interface)
             props_now = item.GetAll(interface, dbus_interface=props)
-            assert props_now["Status"] == "NeedsAttention"
-            assert props_now["AttentionIconPixmap"] == props_now["IconPixmap"]
-            assert props_now["AttentionIconPixmap"] and "needs review" in props_now["ToolTip"][3]
-            print("PASS self-monitor review uses a native attention icon", flush=True)
-            time.sleep(0.2)
+            steady_warning(props_now)
+            assert "needs review" in props_now["ToolTip"][3]
+            for _ in range(3):
+                time.sleep(0.27)
+                current = item.GetAll(interface, dbus_interface=props)
+                steady_warning(current)
+                assert current["IconPixmap"] == props_now["IconPixmap"]
+            assert len(notifications.received) == 1
+            print("PASS inline Verity logo and steady review badge with Active status", flush=True)
             notifications.ActionInvoked(47, "default")
             app = until(
                 lambda: next(

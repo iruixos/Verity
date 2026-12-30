@@ -12,6 +12,9 @@ class QMenu;
 class QSystemTrayIcon;
 class DesktopWindows;
 
+// The tray uses network-order ARGB. Desktop notification images use RGBA.
+QVariantMap notificationHints();
+
 struct TrayImage {
   int width = 0, height = 0;
   QByteArray bytes;
@@ -89,7 +92,7 @@ class Notifier final : public QObject {
   Q_PROPERTY(QString Category READ category CONSTANT)
   Q_PROPERTY(QString Id READ id CONSTANT)
   Q_PROPERTY(QString Title READ title CONSTANT)
-  Q_PROPERTY(QString Status READ status)
+  Q_PROPERTY(QString Status READ status CONSTANT)
   Q_PROPERTY(uint WindowId READ windowId CONSTANT)
   Q_PROPERTY(QString IconName READ empty CONSTANT)
   Q_PROPERTY(QList<TrayImage> IconPixmap READ images)
@@ -97,7 +100,7 @@ class Notifier final : public QObject {
   Q_PROPERTY(QString OverlayIconName READ empty CONSTANT)
   Q_PROPERTY(QList<TrayImage> OverlayIconPixmap READ none CONSTANT)
   Q_PROPERTY(QString AttentionIconName READ empty CONSTANT)
-  Q_PROPERTY(QList<TrayImage> AttentionIconPixmap READ attentionImages)
+  Q_PROPERTY(QList<TrayImage> AttentionIconPixmap READ none CONSTANT)
   Q_PROPERTY(QString AttentionMovieName READ empty CONSTANT)
   Q_PROPERTY(TrayTip ToolTip READ tip)
   Q_PROPERTY(bool ItemIsMenu READ itemIsMenu CONSTANT)
@@ -107,17 +110,16 @@ public:
            std::function<void(bool)>);
   ~Notifier() override;
   bool start();
-  void update(bool needsAttention);
+  void update();
   QString category() const { return "ApplicationStatus"; }
   QString id() const { return "org.iruixos.verity"; }
   QString title() const { return "Verity"; }
-  QString status() const { return attention ? "NeedsAttention" : "Active"; }
+  // Plasma animates NeedsAttention even for static artwork. Keep the badge
+  // on the regular icon without asking the host to animate it.
+  QString status() const { return "Active"; }
   uint windowId() const { return 0; }
   QString empty() const { return {}; }
   QList<TrayImage> images() const { return pixmaps; }
-  QList<TrayImage> attentionImages() const {
-    return attention ? pixmaps : none();
-  }
   QList<TrayImage> none() const { return {}; }
   TrayTip tip() const;
   bool itemIsMenu() const { return false; }
@@ -143,6 +145,5 @@ private:
   QList<TrayImage> pixmaps;
   QString description;
   qint64 iconKey = 0;
-  bool attention = false;
   bool registered = false;
 };

@@ -35,7 +35,13 @@ struct Colors {
       warn, danger, tint, highlight;
 };
 const Colors &colors();
-inline constexpr auto managerInk = "#21131f";
+struct Accent {
+  QString name, swatch, link;
+};
+const QList<Accent> &spectrumAccents();
+bool isSpectrum();
+QString selectionColor();
+QString managerInk();
 QString updateOrange();
 bool isDark();
 qreal textScale();
@@ -48,7 +54,7 @@ QComboBox *choice(QWidget *parent = nullptr);
 enum class Fit { Grow, Panel, Dialog };
 void fitContents(QWidget *window, int maxHeight, Fit mode);
 void openingSize(QWidget *window, const QSize &minimum);
-void appearance(bool dark);
+void appearance(bool dark, const QString &spectrumAccent);
 QWidget *frame(const QString &role = "");
 QVBoxLayout *column(QWidget *parent, int margin = 0, int gap = 0);
 QHBoxLayout *line(QWidget *parent, int margin = 0, int gap = 0);

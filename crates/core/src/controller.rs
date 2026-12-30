@@ -1322,7 +1322,7 @@ impl<T: Transport> Controller<T> {
                 self.reschedule();
             }
             if key == "link" && !self.local.policy(a).linked {
-                state::store(&self.local.paths.settings(), &self.local.settings)?;
+                self.local.settings.persist(&self.local.paths)?;
             }
             emit(self.model(false));
             emit(json!({"kind":"message","text":"Update choices saved.","saved":true}));
@@ -1352,6 +1352,7 @@ impl<T: Transport> Controller<T> {
             "notifications" => new.notifications = serde_json::from_value(value)?,
             "time_format" => new.time_format = serde_json::from_value(value)?,
             "theme" => new.theme = serde_json::from_value::<Theme>(value)?,
+            "spectrum_accent" => new.spectrum_accent = serde_json::from_value(value)?,
             "manager_scale" => new.manager_scale = serde_json::from_value(value)?,
             "tray_scale" => new.tray_scale = serde_json::from_value(value)?,
             _ => {

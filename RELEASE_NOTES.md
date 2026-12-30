@@ -1,22 +1,26 @@
-![Verity 0.1.2](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.2/docs/readme-header-0.1.2.png)
+![Verity 0.1.3](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.3/docs/readme-header-0.1.3.png)
 
-# Verity 0.1.2
+# Verity 0.1.3
 
-Stable · `release-0.1.2` · Linux x86-64
+Stable · `release-0.1.3` · Linux x86-64
 
-## Update and restart
+## Spectrum
 
-Starting with this version, you can install future Verity updates from the tray or application manager. Choose **Review** beside Verity, check the version and destination, then choose **Update and restart**. Verity reopens the manager with your existing settings and history.
+Choose **Settings → General → Appearance → Spectrum** to use the colours of the iruixos Spectrum Plasma theme in Verity. The tray panel, manager and dialogs share the same dark indigo background and bright highlights. Pick **Blue**, **Purple**, **Pink**, **Coral** or **Tangerine** under **Spectrum accent**. Purple is the starting colour. Verity remembers your choice and leaves your desktop theme alone.
 
-- A standalone AppImage keeps its path. For a supported Gear Lever installation, Gear Lever replaces the existing entry.
-- **Update all and restart** handles your other apps first. Scheduled checks never install an update or restart Verity.
-- Verity verifies the publisher signatures, download and build identity, then tests the new build before closing. A temporary helper waits for the running copy to exit.
-- If the new build exits during startup, Verity tries to restore and reopen the previous verified copy. Open **History** to see the result and backup location.
+![Verity tray panel in Spectrum](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.3/docs/images/panel.png)
 
-## Installing 0.1.2
+## Tray and notifications
 
-**0.1.0 and 0.1.1 need one manual upgrade.** Choose **Quit Verity** first. Verify `Verity-0.1.2-x86_64.AppImage` using the signed checksum inventory. Keep the same path and filename for a standalone image. If you use Gear Lever, replace the existing entry there. Reopen Verity and check **About**.
+- The yellow caution triangle stays visible without pulsing. Open Verity to review the warning or expand an unread failure in History.
+- KDE Plasma update notifications now include Verity’s magenta-to-orange logo even when the AppImage has no installed icon. Select the notification to open Applications. Your desktop decides which notifications appear in its history.
 
-Native packages continue to use your distribution’s package manager. Unverified copies and unsupported integrations remain available for monitoring.
+## Updating
 
-[Installation and verification](https://github.com/iruixos/Verity/blob/release-0.1.2/README.md#get-started) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.2/docs/COMPATIBILITY.md) · [Gear Lever](https://github.com/iruixos/Verity/blob/release-0.1.2/docs/GEAR-LEVER.md)
+**From 0.1.2**, choose **Check now → Review** beside Verity, confirm the location and choose **Update and restart** on an eligible standalone or Gear Lever AppImage. The notification announcing this release comes from your previous version. The icon fix applies to notifications sent by 0.1.3.
+
+**From 0.1.0 or 0.1.1**, quit Verity and replace the verified AppImage through the same installation method. Use Gear Lever to replace an integrated entry. Native packages stay with your distribution’s package manager.
+
+**New installation** — Download `Verity-0.1.3-x86_64.AppImage`, `SHA256SUMS` and `SHA256SUMS.sig`. Verify the signature and checksum before running the AppImage.
+
+[Installation](https://github.com/iruixos/Verity/blob/release-0.1.3/README.md#get-started) · [Verification](https://github.com/iruixos/Verity/blob/release-0.1.3/docs/SECURITY.md#verify-a-release) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.3/docs/COMPATIBILITY.md) · [Gear Lever](https://github.com/iruixos/Verity/blob/release-0.1.3/docs/GEAR-LEVER.md)

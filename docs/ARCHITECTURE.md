@@ -76,9 +76,25 @@ The panel, manager and context menu use the controller’s eligible count for **
 | Orange up arrow | At least one eligible update and no attention condition |
 | Verity mark | No remaining alert or ready update |
 
-Both tray paths use the same composited artwork. On the native StatusNotifierItem path, an alert sets `NeedsAttention` and supplies the caution image as both `IconPixmap` and `AttentionIconPixmap`. This covers hosts that only draw the normal pixmap. Tooltip, image and status changes are published independently. The host can choose its own attention behaviour.
+Both tray paths draw the indicator into the normal Verity icon. The StatusNotifierItem remains `Active` and publishes the image in `IconPixmap`. A warning no longer requests `NeedsAttention`, which can animate the icon on Plasma. No timer changes the image. New artwork and tooltip text have separate change signals. The panel and menu still expose the reason for the warning.
+
+For [desktop notifications](https://specifications.freedesktop.org/notification/latest/icons-and-images.html), Verity renders the original unbadged mark at 96 × 96 and supplies the pixels as an `image-data` hint. The D-Bus structure carries width, height, row stride, alpha, sample depth, channel count and straight RGBA bytes. Tray images instead use network-order ARGB. Sending the pixels avoids dependencies on an icon theme or temporary mount path. An empty icon-name argument avoids a second generic icon. The `desktop-entry` hint stays `org.iruixos.verity` and the default action opens Applications. If D-Bus delivery fails and the Qt tray supports messages, it receives the same bundled mark. Desktop policy controls placement and retention.
 
 The Rust history store numbers entries in insertion order. The newest sequence survives clearing and truncation, so a delayed click cannot acknowledge a newer failure that arrived in the same second. Opening a failed row records its acknowledgement. A new failure replaces the previous alert for that same application and destination. A successful retry resolves it. A skipped or cancelled operation, an unrelated success or a change on another copy leaves it pending. Pre-0.1.1 entries default to read. These flags affect presentation only.
+
+## Spectrum appearance
+
+The [Qt palette](../crates/desktop/ui/theme.cpp) uses the iruixos Spectrum Theme Control surfaces, logo gradient and primary action gradient. The named highlight and link pairs come from the five `IruixosSpectrum*.colors` schemes. Verity carries these colours locally, so the appearance works without Plasma or an installed theme.
+
+| Accent | Selection and switch | Link and action text |
+| --- | --- | --- |
+| Blue | `#1c9ad7` | `#7ec5e8` |
+| Purple | `#b674df` | `#d5b0ed` |
+| Pink | `#fa419f` | `#fc93c8` |
+| Coral | `#ff6479` | `#ffa7b3` |
+| Tangerine | `#ff853e` | `#ffb991` |
+
+Only System follows desktop colour changes. Every theme continues to honour reduced motion. The Rust controller accepts named choices only. It stores the Spectrum accent separately. A Spectrum profile uses `theme: Dark` with `spectrum: true` in the existing schema, so 0.1.2 can open the profile without discarding the other preferences. Older versions can drop the extra fields when saving. The controller presents the single effective theme to the UI. No application-specific policy or desktop colour file is changed.
 
 ## Running applications
 

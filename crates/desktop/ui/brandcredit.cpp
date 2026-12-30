@@ -95,9 +95,16 @@ void drawCube(QPainter &p, qreal lid, qreal inside) {
     return face;
   }();
   QLinearGradient ink({4, 18}, {60, 41});
-  ink.setColorAt(0, QColor("#EF2996"));
-  ink.setColorAt(.5, QColor("#F95C67"));
-  ink.setColorAt(1, QColor("#FF963F"));
+  if (isSpectrum()) {
+    ink.setColorAt(0, QColor("#f15c22"));
+    ink.setColorAt(.387527, QColor("#ea0d8c"));
+    ink.setColorAt(.688354, QColor("#812a8f"));
+    ink.setColorAt(1, QColor("#1c9ad7"));
+  } else {
+    ink.setColorAt(0, QColor("#EF2996"));
+    ink.setColorAt(.5, QColor("#F95C67"));
+    ink.setColorAt(1, QColor("#FF963F"));
+  }
   p.setPen(Qt::NoPen);
   p.setBrush(QColor(colors().tint));
   p.setOpacity(.82 * inside);

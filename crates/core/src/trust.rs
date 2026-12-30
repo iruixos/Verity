@@ -312,7 +312,7 @@ mod tests {
     use super::*;
     #[test]
     fn shipped_proofs() {
-        assert_eq!(bundled().len(), 137);
+        assert_eq!(bundled().len(), 138);
         assert_eq!(bundled().values().filter(|i| i.cooperates()).count(), 7);
         let a = App::LinkWatch;
         let mut p = serde_json::from_str::<Vec<Proof>>(a.manifests())

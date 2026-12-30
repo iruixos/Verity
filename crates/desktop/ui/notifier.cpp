@@ -6,6 +6,8 @@
 #include <QDBusMetaType>
 #include <QDBusPendingCall>
 #include <QDBusServiceWatcher>
+#include <QIcon>
+#include <QImage>
 #include <QMenu>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -14,6 +16,14 @@
 namespace {
 const auto watcher = QStringLiteral("org.kde.StatusNotifierWatcher");
 const auto path = QStringLiteral("/StatusNotifierItem");
+
+// freedesktop.org Notifications image-data, D-Bus signature (iiibiiay).
+struct NotificationImage {
+  int width = 0, height = 0, stride = 0;
+  bool alpha = true;
+  int bits = 8, channels = 4;
+  QByteArray pixels;
+};
 
 template <class... Values>
 QDBusArgument &write(QDBusArgument &out, const Values &...fields) {
@@ -29,7 +39,40 @@ const QDBusArgument &read(const QDBusArgument &in, Values &...fields) {
   in.endStructure();
   return in;
 }
+QDBusArgument &operator<<(QDBusArgument &a, const NotificationImage &v) {
+  return write(a, v.width, v.height, v.stride, v.alpha, v.bits, v.channels,
+               v.pixels);
+}
+const QDBusArgument &operator>>(const QDBusArgument &a, NotificationImage &v) {
+  return read(a, v.width, v.height, v.stride, v.alpha, v.bits, v.channels,
+              v.pixels);
+}
 } // namespace
+
+QVariantMap notificationHints() {
+  // An AppImage can run without a theme icon. The desktop service cannot
+  // access Qt resource URLs, and the runtime mount disappears on restart.
+  // Send the unbadged mark itself, with straight alpha in RGBA byte order.
+  static const auto type = qDBusRegisterMetaType<NotificationImage>();
+  Q_UNUSED(type);
+  const auto image = QIcon(":/verity-mark.svg")
+                         .pixmap(QSize(96, 96), 1.0)
+                         .toImage()
+                         .convertToFormat(QImage::Format_RGBA8888);
+  QVariantMap hints{{"desktop-entry", "org.iruixos.verity"},
+                    {"category", "software-update.available"}};
+  if (!image.isNull()) {
+    NotificationImage mark;
+    mark.width = image.width();
+    mark.height = image.height();
+    mark.stride = image.bytesPerLine();
+    mark.pixels = QByteArray(reinterpret_cast<const char *>(image.constBits()),
+                             image.sizeInBytes());
+    hints.insert("image-data", QVariant::fromValue(mark));
+  }
+  return hints;
+}
+
 QDBusArgument &operator<<(QDBusArgument &a, const TrayImage &v) {
   return write(a, v.width, v.height, v.bytes);
 }
@@ -191,7 +234,7 @@ bool Notifier::start() {
     return false;
   }
   registered = true;
-  update(false);
+  update();
   auto service = new QDBusServiceWatcher(
       watcher, bus, QDBusServiceWatcher::WatchForRegistration, this);
   connect(service, &QDBusServiceWatcher::serviceRegistered, this,
@@ -216,12 +259,10 @@ Notifier::~Notifier() {
 TrayTip Notifier::tip() const {
   return {{}, {}, "Verity", description.toHtmlEscaped()};
 }
-void Notifier::update(bool needsAttention) {
-  const bool newStatus = attention != needsAttention;
+void Notifier::update() {
   const bool newTip = description != tray.toolTip();
   const bool newIcon = iconKey != tray.icon().cacheKey() || pixmaps.isEmpty();
   description = tray.toolTip();
-  attention = needsAttention;
   if (newIcon) {
     iconKey = tray.icon().cacheKey();
     pixmaps.clear();
@@ -239,10 +280,6 @@ void Notifier::update(bool needsAttention) {
     }
     emit NewIcon();
   }
-  if (newStatus || (attention && newIcon))
-    emit NewAttentionIcon();
-  if (newStatus)
-    emit NewStatus(status());
   if (newTip)
     emit NewToolTip();
 }
