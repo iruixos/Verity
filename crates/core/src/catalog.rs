@@ -50,15 +50,14 @@ impl App {
             Self::LinkWatch => include_bytes!("../../../resources/trust/LinkWatch.der"),
             Self::Vocum => include_bytes!("../../../resources/trust/Vocum.der"),
             Self::DiskLens => include_bytes!("../../../resources/trust/DiskLens.der"),
-            Self::Verity => bail!("Verity monitors itself only"),
+            Self::Verity => include_bytes!("../../../resources/trust/Verity.der"),
         })
     }
     pub fn editions(self) -> &'static [&'static str] {
         match self {
             Self::LinkWatch => &["x86_64", "x86_64-v3", "x86_64-system-qt"],
             Self::Vocum => &["x86_64", "x86_64-v3", "x86_64-system-libs"],
-            Self::DiskLens => &["x86_64"],
-            Self::Verity => &[],
+            Self::DiskLens | Self::Verity => &["x86_64"],
         }
     }
     pub fn manifests(self) -> &'static str {
@@ -66,7 +65,7 @@ impl App {
             Self::LinkWatch => include_str!("../../../resources/manifests/LinkWatch.json"),
             Self::Vocum => include_str!("../../../resources/manifests/Vocum.json"),
             Self::DiskLens => include_str!("../../../resources/manifests/DiskLens.json"),
-            Self::Verity => "[]",
+            Self::Verity => include_str!("../../../resources/manifests/Verity.json"),
         }
     }
 
@@ -82,11 +81,11 @@ impl App {
             _ => (tag, 1),
         };
         let version = if let Some(text) = label.strip_prefix("release-") {
-            if let Some((base, n)) = text.split_once("-rc") {
+            if self == Self::Verity {
+                Version::parse(text)?
+            } else if let Some((base, n)) = text.split_once("-rc") {
                 ensure!(self == Self::DiskLens, "Unsupported release tag");
                 preview(base, "rc", n)?
-            } else if self == Self::Verity {
-                Version::parse(text)?
             } else {
                 stable(text)?
             }

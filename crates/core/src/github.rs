@@ -330,6 +330,28 @@ impl<T: Transport> Github<T> {
         Ok(proof)
     }
 
+    /// Used only to identify this executable when a newer release was
+    /// already published on first run. Old signatures can prove a digest
+    /// even after expiry. They never authorize an installation.
+    pub(crate) fn running_proof(&mut self) -> Result<Proof> {
+        let app = App::Verity;
+        let tag = format!("release-{}", crate::VERSION);
+        let url = format!("{}/releases/tags/{tag}", app.api());
+        let raw = self
+            .page(&url, true)?
+            .context("Running release is unavailable")?;
+        let release: Release = serde_json::from_str(&raw.data)?;
+        ensure!(
+            release.tag_name == tag,
+            "GitHub returned a different release"
+        );
+        release.validate(app, true)?;
+        let proof = self.proof(app, &release, 0)?;
+        let m = proof.authenticate(app)?;
+        release.image_asset(app, &m.targets[0])?;
+        Ok(proof)
+    }
+
     /// Use only a tag from a previously authenticated catalog record.
     /// A manual lookup never replaces the cached head of either channel.
     pub fn by_tag(&mut self, app: App, tag: &str, previews: bool) -> Result<Snapshot> {
@@ -396,7 +418,7 @@ impl<T: Transport> Github<T> {
             proof: existing.and_then(|s| s.proof.clone()),
             blocked: None,
         };
-        if app != App::Verity && snapshot.proof.is_none() {
+        if snapshot.proof.is_none() {
             match self.proof(app, &snapshot.release, at) {
                 Ok(p) => snapshot.proof = Some(p),
                 Err(e) => snapshot.blocked = Some(format!("Integrity not verified. {e}")),

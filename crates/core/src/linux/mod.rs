@@ -9,6 +9,7 @@ mod launch;
 mod updater;
 pub use discovery::*;
 pub use host::*;
+pub(crate) use launch::mounted_program;
 pub use launch::*;
 pub(crate) use updater::check_plan;
 pub use updater::check_updater;

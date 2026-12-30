@@ -1,8 +1,21 @@
 # Linux compatibility
 
-**Qualification date 29 December 2026 · Verity 0.1.1 · x86-64**
+**Qualification date 29 December 2026 · Verity 0.1.2 · x86-64**
 
 “Tested” covers the specific scenario shown in the table. “Partial” means only the listed components were exercised. “Untested” means a proposed route only. A successful package extraction does not establish installation, upgrade or removal on the host. No complete distribution and physical desktop combination has received unrestricted end-to-end certification.
+
+## Verity 0.1.2
+
+| Scenario | Validation | Scope |
+| --- | --- | --- |
+| Standalone restart on KWin Wayland | Tested in isolation | Real Qt, StatusNotifierWatcher, a private desktop bus and disposable signed AppImages in extraction mode. Single, batch, companion-first and early exit recovery. |
+| Gear Lever 4.6.2 on Wayland | Tested in isolation | The [audited Flatpak](GEAR-LEVER.md) replaced and restored an integrated test entry through its own CLI. Other revisions remain unqualified. |
+| Debian 12 X11 / Openbox | Tested in isolation | Both extraction and a real FUSE mount in a diskless guest, including a new manager process and recovery after an early exit. |
+| Public update from 0.1.2 to a later release | Untested | Requires a future signed release. Restart trials used disposable identities and a local release feed. 0.1.1 requires one manual upgrade. |
+| Native packages, immutable system files and other managers | External updates | Verity never replaces these. An eligible user-owned AppImage on an image-based OS still needs host testing. |
+| Other desktops and filesystems | Untested for self-update | A session that terminates the whole application group at exit may interrupt the handoff. Some security policies block executable memory files or process inspection. Use the original method if in-app replacement is unavailable. |
+
+## Earlier coverage
 
 For **0.1.1** the repeated checks cover the CachyOS build, an isolated Debian 12 build root, Qt 6.4 and 6.12, virtual KWin Wayland, X11 with and without a tray, linked settings and the reviewed Gear Lever Flatpak. A top-panel Plasma test at 125% used all three running companion apps. A diskless Debian 12 guest ran Verity through real FUSE mounts as a regular user, both with an X11 tray and without one.
 

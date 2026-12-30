@@ -109,6 +109,15 @@ impl Proof {
                 && m.channel == if tag.preview() { "preview" } else { "stable" },
             "Publisher tag or channel mismatch"
         );
+        if app == App::Verity {
+            ensure!(
+                m.tag == format!("release-{}", m.version)
+                    && ver.version.build.is_empty()
+                    && m.targets.len() == 1
+                    && m.targets[0].revision == 1,
+                "Unsupported Verity release or packaging revision"
+            );
+        }
         let mut editions = BTreeSet::new();
         ensure!(!m.targets.is_empty(), "Empty update manifest");
         for t in &m.targets {
@@ -303,7 +312,7 @@ mod tests {
     use super::*;
     #[test]
     fn shipped_proofs() {
-        assert_eq!(bundled().len(), 135);
+        assert_eq!(bundled().len(), 137);
         assert_eq!(bundled().values().filter(|i| i.cooperates()).count(), 7);
         let a = App::LinkWatch;
         let mut p = serde_json::from_str::<Vec<Proof>>(a.manifests())

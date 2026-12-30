@@ -26,7 +26,7 @@ Verity uses a new installation that reads the **same** profile. It never opens a
 | Vocum AppImage or verified x86-64 pacman/RPM installation | `~/.config/Vocum/Vocum.conf` or `VocumBeta.conf` | AppImage procedure or original package manager |
 | DiskLens AppImage or recognized x86-64 native binary | `~/.config/iruixos-disklens.conf` | AppImage procedure or original installer |
 
-These are candidate profiles. Verity still needs an authenticated, compatible current or newer non-historical target and a supported host. A path-specific LinkWatch preview, a portable `.home` or `.config` folder, an active updater, a file or launcher collision, an unrecognized owner or a sandbox can block migration. Flatpak profiles, arbitrary source trees and custom environments lack a verified transfer route. The same applies if you keep data in a custom location Verity cannot identify. Keep those installations with their original manager. Verity itself is monitor-only.
+These are candidate profiles. Verity still needs an authenticated, compatible current or newer non-historical target and a supported host. A path-specific LinkWatch preview, a portable `.home` or `.config` folder, an active updater, a file or launcher collision, an unrecognized owner or a sandbox can block migration. Flatpak profiles, arbitrary source trees and custom environments lack a verified transfer route. The same applies if you keep data in a custom location Verity cannot identify. Keep those installations with their original manager. Verity itself has a separate [update and restart](ARCHITECTURE.md#updating-verity) flow for the current AppImage. It cannot migrate itself between owners.
 
 ## Review and recover the original
 

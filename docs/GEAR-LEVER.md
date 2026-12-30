@@ -5,11 +5,17 @@ Verity can hand a verified replacement to [Gear Lever](https://flathub.org/apps/
 ## Review an existing copy
 
 1. In **Applications**, check the version, edition and owner. If **Compare copies** is available, match the path and menu entry to the one you actually use. A launcher's version field can be stale.
-2. Close the app. Finish any pending operation in Gear Lever. Make a separate backup of settings and data before downgrading.
+2. Close the companion app. For a Verity update, leave Verity open until it finishes the review and verification. Finish any pending operation in Gear Lever. Make a separate backup of settings and data before downgrading.
 3. Use **Review** for an update, or open the copy's details to select another compatible signed version. Review the destination and the manager's effect on the launcher and permissions. Confirm only if the path is correct. Gear Lever regenerates desktop integration and sets the new image to `0755`.
 4. Check **History** for the result and previous image location. A version you explicitly selected stays on hold in Verity until resumed. Gear Lever and older built-in updaters do not implement the shared preferences protocol. Review any independent update schedules there.
 
 If Verity cannot safely select the same entry, use **Open Gear Lever** and inspect it there. Renamed launchers, custom command arguments, missing entries, multiple matches, conflicting owners, a running app, other manager builds or an inaccessible path can prevent a handoff. **Track only this copy** filters Verity’s offers. It never turns an ambiguous launcher into a trusted one.
+
+## Updating Verity
+
+Versions before 0.1.2 need one manual replacement in Gear Lever. For subsequent updates, open the integrated entry, then select **Review → Update and restart** in Verity. Check the exact path and launcher. The helper waits for Verity to exit, passes the verified image to Gear Lever and checks the resulting file, launcher and owner before restarting. A startup rollback uses the same manager. Verity never swaps the managed file directly.
+
+A one-off **Launch** from Gear Lever is different from integrating an AppImage. The presence of a Gear Lever record alone cannot authorize an update. If the new version fails and Verity cannot verify the entry, inspect the path and the backup under `~/.local/state/org.iruixos.verity/gear-lever/`. Use Gear Lever for any manual restoration.
 
 ## Missing entries and changing method
 
@@ -26,7 +32,7 @@ The tested manager is the x86-64 stable Flatpak `it.mijorus.gearlever` 4.6.2 at 
 | LinkWatch system Qt | 1.1.1 to 1.1.2 and back |
 | DiskLens | 1.1.0 revision 2 to 1.1.1 and back |
 | Vocum Beta | 1.3.0 Beta 15 to Beta 16 and back |
-| Verity | Release monitoring only |
+| Verity | Update, restart and rollback with disposable signed builds, the real manager and a private profile |
 
 All three companion trials also exercised migration into a new managed location followed by a separately reviewed Gear Lever removal, retaining a verified image backup and the new copy.
 

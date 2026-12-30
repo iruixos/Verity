@@ -46,7 +46,11 @@ impl Asset {
                 "Unexpected asset type"
             );
         }
-        self.hash()?;
+        let digest = self.hash()?;
+        ensure!(
+            app != App::Verity || digest.is_some(),
+            "Missing GitHub SHA-256 for Verity"
+        );
         Ok(())
     }
     pub fn hash(&self) -> Result<Option<&str>> {
@@ -154,14 +158,15 @@ impl Release {
             App::LinkWatch => "release-1.1.2",
             App::DiskLens => "release-1.1.1",
             App::Vocum => "beta-1.3.0-16",
-            App::Verity => bail!("Verity monitors itself only"),
+            App::Verity => "release-0.1.0",
         };
         // Future builds must retain the signed inventory too. A missing
         // signature must not silently lower the policy to the legacy one.
-        let required = !app
-            .parse_tag(&self.tag_name)?
-            .compare(&app.parse_tag(first)?)
-            .is_lt();
+        let required = app == App::Verity
+            || !app
+                .parse_tag(&self.tag_name)?
+                .compare(&app.parse_tag(first)?)
+                .is_lt();
         let signature = format!("{name}.sig");
         if required || self.assets.iter().any(|a| a.name == signature) {
             self.companion(app, &signature, 64)?;
@@ -185,7 +190,7 @@ impl Release {
         }
         names
             .iter()
-            .filter(|n| self.assets.iter().any(|a| a.name == **n))
+            .filter(|n| app == App::Verity || self.assets.iter().any(|a| a.name == **n))
             .map(|n| self.companion(app, n, 128 * 1024))
             .collect()
     }

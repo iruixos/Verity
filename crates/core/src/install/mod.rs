@@ -3,6 +3,7 @@
 mod commit;
 mod handoff;
 pub mod migration;
+pub mod restart;
 use crate::{
     catalog::App,
     github::{self, Github, Transport},
@@ -281,7 +282,11 @@ impl<T: Transport> Transaction<'_, T> {
         );
         Ok(())
     }
-    fn fetch(&mut self, p: &Plan) -> Result<(NamedTempFile, commit::Partial)> {
+    fn fetch(
+        &mut self,
+        p: &Plan,
+    ) -> Result<(NamedTempFile, commit::Partial, Option<restart::Inventory>)> {
+        let mut inventory = None;
         let r = &p.snapshot.release;
         let signed_list = r.signed_list(p.app())?;
         for asset in &p.checksums {
@@ -293,6 +298,14 @@ impl<T: Transport> Transaction<'_, T> {
                 let signature =
                     github::small_asset(&mut self.github.client, p.app(), r, proof, 64)?;
                 trust::verify_inventory(p.app(), &bytes, &signature)?;
+                if p.app() == App::Verity {
+                    let proof = restart::Inventory {
+                        text: std::str::from_utf8(&bytes)?.into(),
+                        signature: trust::hex(&signature),
+                    };
+                    proof.verify(p)?;
+                    inventory = Some(proof);
+                }
             }
             let sha = trust::checksum(std::str::from_utf8(&bytes)?, &p.asset.name)?;
             ensure!(
@@ -338,9 +351,13 @@ impl<T: Transport> Transaction<'_, T> {
             fingerprint(temp.as_file_mut())? == p.image.target.sha256,
             "Staged file failed verification"
         );
-        Ok((temp, record))
+        Ok((temp, record, inventory))
     }
     fn run(&mut self, p: &Plan, entry: &mut HistoryEntry) -> Result<Option<PathBuf>> {
+        ensure!(
+            p.app() != App::Verity,
+            "Self-updates require a confirmed restart."
+        );
         ensure!(self.local.writable, "Cannot save the installation record");
         let _lock = guard(&self.local.paths)?;
         ensure!(
@@ -362,7 +379,7 @@ impl<T: Transport> Transaction<'_, T> {
         );
         self.confirm(p)?;
         let _original = preflight(&self.local.paths, p, true)?;
-        let (file, partial) = self.fetch(p)?;
+        let (file, partial, _) = self.fetch(p)?;
         check_cancel(self.cancel)?;
         if p.image.historical {
             ensure!(

@@ -145,7 +145,7 @@ struct Download {
 
 /// Pin the partial file's identity before reading remote bytes. Never glob
 /// for leftovers, or remove one just because its name matches a prefix.
-pub(super) struct Partial(PathBuf);
+pub(super) struct Partial(Option<PathBuf>);
 impl Partial {
     pub(super) fn begin(
         paths: &Paths,
@@ -166,20 +166,49 @@ impl Partial {
         };
         let path = download_record(paths);
         state::create_file(&path, &serde_json::to_vec(&record)?, 0o600)?;
-        Ok(Self(path))
+        Ok(Self(Some(path)))
     }
-    pub(super) fn finish(self) -> Result<()> {
-        fs::remove_file(&self.0)?;
-        sync_parent(&self.0)
+    // A helper will take responsibility after clean desktop exit. Preserve
+    // the partial journal until its restart record is durably on disk.
+    pub(super) fn transfer(mut self) {
+        self.0.take();
+    }
+    pub(super) fn finish(mut self) -> Result<()> {
+        let path = self.0.take().context("Missing download record")?;
+        fs::remove_file(&path)?;
+        sync_parent(&path)
     }
 }
 impl Drop for Partial {
     fn drop(&mut self) {
-        if present(&self.0) {
-            let _ = fs::remove_file(&self.0);
+        if let Some(path) = self.0.take() {
+            let _ = fs::remove_file(path);
         }
     }
 }
+
+pub(super) fn accept_restart(paths: &Paths, plan: &crate::plan::Plan, temp: &Path) -> Result<()> {
+    let path = download_record(paths);
+    let record: Download = serde_json::from_slice(&state::read_state(&path, 64 * 1024)?)?;
+    let file = record.file;
+    file.check_dir()?;
+    let target = if plan.instance.gear.is_some() {
+        super::handoff::folder(paths).join(&plan.asset.name)
+    } else {
+        paths.executable.clone()
+    };
+    ensure!(
+        record.app == App::Verity
+            && plan.app() == App::Verity
+            && file.hash == plan.image.target.sha256
+            && file.destination == target
+            && file.temporary == temp
+            && file.ours(temp)?,
+        "The Verity download record has changed."
+    );
+    Partial(Some(path)).finish()
+}
+
 fn recover_partial(paths: &Paths, index: &Index) -> Result<Option<App>> {
     let path = download_record(paths);
     if !present(&path) {
@@ -189,7 +218,9 @@ fn recover_partial(paths: &Paths, index: &Index) -> Result<Option<App>> {
     let c = record.file;
     c.check_dir()?;
     ensure!(
-        record.app != App::Verity
+        (record.app != App::Verity
+            || c.destination == paths.executable && paths.portable.is_some()
+            || c.destination.parent() == Some(super::handoff::folder(paths).as_path()))
             && index
                 .get(&c.hash)
                 .is_some_and(|image| image.app == record.app)
@@ -197,6 +228,21 @@ fn recover_partial(paths: &Paths, index: &Index) -> Result<Option<App>> {
                 || c.destination.starts_with(&paths.home)),
         "Unknown interrupted download"
     );
+    if record.app == App::Verity {
+        let name = c
+            .temporary
+            .file_name()
+            .and_then(|n| n.to_str())
+            .context("Invalid download name")?;
+        let gear = c.destination.parent() == Some(super::handoff::folder(paths).as_path());
+        ensure!(
+            c.temporary == super::restart::staging(paths, gear, name)?
+                && (!gear
+                    || c.destination.file_name().and_then(|n| n.to_str())
+                        == Some(&index[&c.hash].target.name)),
+            "Interrupted Verity download is outside its staging area."
+        );
+    }
     if present(&c.temporary) {
         let mut file = regular(&c.temporary)?;
         file.try_lock()

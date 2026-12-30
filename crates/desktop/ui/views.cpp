@@ -538,7 +538,7 @@ void Shell::appendApplication(QGridLayout *grid, int index,
   grid->addWidget(name, line1, Name,
                   Qt::AlignAbsolute | Qt::AlignLeft | Qt::AlignTop);
 
-  QString caption = app == "Verity" ? "Release monitor" : method;
+  QString caption = method == "Verity" ? "Release monitor" : method;
   QString copy = QString("Copy %1 · ").arg(r["copy"].toInt());
   auto edition = val(r, "architecture");
   if (edition == "x86_64-system-qt")
@@ -1409,8 +1409,8 @@ QWidget *Shell::about() {
   root->addLayout(legal);
   root->addWidget(
       label("Built with Rust, CXX-Qt and Qt 6. The distribution includes the "
-            "license and third-party notices. Verity monitors itself and never "
-            "replaces its running process.",
+            "license and third-party notices. Verified AppImage updates close "
+            "and reopen Verity with your approval.",
             "small", true));
   root->addStretch();
   return content;

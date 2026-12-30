@@ -138,7 +138,9 @@ pub fn profile(paths: &Paths, i: &Instance) -> Result<Vec<PathBuf>> {
             "Vocum.conf"
         })],
         App::DiskLens => vec![paths.config.join("iruixos-disklens.conf")],
-        App::Verity => bail!("Verity monitors its own release only."),
+        App::Verity => bail!(
+            "Verity updates its running AppImage in place. Use the original installer to change installation methods."
+        ),
     };
     Ok(v)
 }

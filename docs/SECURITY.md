@@ -4,7 +4,7 @@
 
 Use an independently trusted copy of the [Verity public key](../packaging/updater/public.pem) and OpenSSL 3. Verify the key fingerprint through a trusted channel before relying on a download. A key and checksum fetched from the same untrusted location as the file cannot establish its origin by themselves.
 
-The SHA-256 of the DER SubjectPublicKeyInfo for 0.1.1 is **`3431e440efb491be90568e15ff2c29f84572f0b9519ef1aa86b44b0033c35e08`**.
+The SHA-256 of the DER SubjectPublicKeyInfo for 0.1.2 is **`3431e440efb491be90568e15ff2c29f84572f0b9519ef1aa86b44b0033c35e08`**.
 
 In a clean folder containing your download, `SHA256SUMS` and `SHA256SUMS.sig`, set `key` to the public key path. Run the following steps. Stop on any error or fingerprint mismatch.
 
@@ -27,11 +27,11 @@ For a full mirror, run `python3 -IB sign_updates.py verify-inventory --out /path
 
 1. The catalog fixes the four repositories, tag grammars, permitted editions, asset rules and separate public keys. Only an explicit review in Verity can approve an install or replacement. An automatic check, a linked preference, a desktop entry and a browser URL grant no write authority.
 2. Requests use HTTPS, a fixed GitHub API origin and the expected publisher/repository path. Asset redirects are limited to GitHub's release asset hosts. No user-defined repositories, embedded token, shell command, downloaded script, HTML scraping or execution of an unknown binary to discover its version.
-3. The client rechecks a release at approval. It matches product, tag, channel, release, asset name, edition, size, metadata and digest against the app's Ed25519-signed `updates-v1.json`. The detached signature must be exactly 64 bytes. Manifest size is capped at 64 KiB, checksum inventories at 128 KiB and images at 512 MiB. Checksums, sidecars and GitHub asset digests must agree where required. A signed inventory is additionally mandatory starting with LinkWatch 1.1.2, DiskLens 1.1.1 and Vocum 1.3.0 Beta 16. Later releases cannot opt out by omitting it.
+3. The client rechecks a release at approval. It matches product, tag, channel, release, asset name, edition, size, metadata and digest against the app's Ed25519-signed `updates-v1.json`. The detached signature must be exactly 64 bytes. Manifest size is capped at 64 KiB, checksum inventories at 128 KiB and images at 512 MiB. Checksums, sidecars and GitHub asset digests must agree where required. A signed inventory is additionally mandatory for all Verity updates and starting with LinkWatch 1.1.2, DiskLens 1.1.1 and Vocum 1.3.0 Beta 16. Later releases cannot opt out by omitting it.
 4. The narrow exception for six historical files uses separately signed publisher lists. [The audit table](INTEGRATIONS.md#older-builds) describes the exact scope. A historical checksum alone cannot authorize a download. An expired signature policy may identify existing bytes without authorizing reinstallation. Keep the system clock accurate. A future release of Verity can refresh historical evidence.
 5. Discovery is bounded. System package queries are read-only, use fixed program paths and have time limits. The installer rejects a conflicting manager, unresolved ownership, suspicious path, incompatible runtime, changed identity, conflicting updater transaction, busy copy or invalid settings. It checks the current file again and acquires a local transaction lock. If someone changes the linked choices, the reviewed offer must still match. Each item in a batch is independent.
 6. For direct installs and updates, download into a private temporary file on the destination filesystem. Verify the length, SHA-256 and applicable embedded identity before setting executable permissions or publishing a path. The previous copy stays in place on a download failure. New images, launchers and icons are published without overwriting an existing entry. In-place replacements use Linux atomic exchange and retain the original at the backup location shown in History. Filesystems without the required semantics can refuse the operation.
-7. A local journal tracks interrupted direct operations. On restart, recovery checks the recorded paths and file identities before changing anything. If recovery cannot identify a file, preserve the files and investigate the diagnostic. Do not delete a pending journal to force an install. Launch is a separate user action. Verity opens the selected verified image through a descriptor and rechecks its fingerprint.
+7. A local journal tracks interrupted direct operations. On restart, recovery checks the recorded paths and file identities before changing anything. If recovery cannot identify a file, preserve the files and investigate the diagnostic. Do not delete a pending journal to force an install. Launching a companion app is a separate user action. Verity opens the selected verified image through a descriptor and rechecks its fingerprint.
 
 For [Gear Lever](GEAR-LEVER.md), the audited manager owns the replacement. Verity verifies a private download and a separate backup, checks the exact launcher, inventory and process state, and verifies the result. Manager operations lack the atomic exchange and automatic recovery guarantees of direct transactions. On an uncertain outcome check the launcher and files before retrying.
 
@@ -40,6 +40,17 @@ For [Gear Lever](GEAR-LEVER.md), the audited manager owns the replacement. Verit
 The [activity indicator](ARCHITECTURE.md#running-applications) never grants write access. Its process evidence is local and short-lived. Verity does not execute launcher text. The Plasma placement query is fixed at build time, does not accept arguments from external data and only reads geometry.
 
 Verity does not guarantee that an older program understands newer user data. Back up application data before a version change. A retained image is an executable backup only. There is no automatic backup pruning. Keep a copy of the reported backup path before clearing History.
+
+## Updating the running AppImage
+
+Only the current, publisher-identified x86-64 Verity AppImage in a safe, user-owned home directory can offer **Update and restart**. An existing launcher, matching filename, embedded version or second copy alone is insufficient. Package-owned, read-only and ambiguous paths remain under their original management. A release folder containing both the inventory and update manifest, portable profile directories, a detached image and an unverified manager also block replacement. Keep release archives separate from installed copies.
+
+The new release must be strictly newer, match the reviewed edition and channel, and pass the two pinned Ed25519 signature checks. Its SHA-256 sidecar, signed inventory, manifest and GitHub asset digests must agree. The helper executes only the authenticated image with fixed arguments. Review text is plain text. No persistent file can approve a restart. See the [process and ownership checks](ARCHITECTURE.md#updating-verity).
+
+- **Before closing**, Verity checks the startup version and prepares the helper. Cancelling the review, a changed choice, a failed verification or a failed version probe leaves the current installation in place.
+- **After closing**, the helper waits for the old program, verifies the result of replacement and requires a response from the new GUI. Standalone backups are private, non-executable `.verity-*` files beside the AppImage. Gear Lever backups are under the state directory. History identifies the saved path. A later successful update can retire the previous backup only if its recorded identity and bytes still match.
+- **If the new program exits early**, the helper tries to restore the previous signed copy through the same method and reopen it once. A failed startup prevents repeated offers of that digest. No automatic rollback runs over an active or unrecognized image.
+- **If the desktop stops the helper or power is lost**, reopen the same path and inspect History. Recovery checks the recorded file identities and signatures against what is now running. It can recognize a completed exchange or discard the exact uncommitted temporary file. It cannot authorize another install. Preserve the backup and restart record if the state is unclear. Use your original manager or a separately verified download for manual recovery.
 
 ## Login shortcuts
 
@@ -58,6 +69,7 @@ Default XDG paths are shown. An absolute XDG override takes precedence. Paths an
 | `~/.config/org.iruixos.verity/settings.json` | Local preferences, channel choices and explicitly selected locations |
 | `~/.config/autostart/org.iruixos.verity.desktop` | Optional login startup |
 | `~/.local/state/org.iruixos.verity/` | History (200 entries), notification deduplication, signed build receipts, observed installations, transaction lock and recovery journals |
+| `~/.local/state/org.iruixos.verity/restart-v1-<path hash>.json` | Pending restart, backup identity, highest confirmed build and failed startup digest for this path |
 | `~/.local/state/org.iruixos.verity/coordination-v1/` | [Shared choices](COORDINATION.md) for cooperating applications |
 | `~/.cache/org.iruixos.verity/github-v1.json` | Optional cached API responses, validators and last-known release status |
 | `~/.local/state/org.iruixos.verity/gear-lever/` | Verified prior images from reviewed Gear Lever changes and temporary transfer files |

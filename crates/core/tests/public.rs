@@ -13,19 +13,7 @@ fn public_feeds() {
     };
     for app in APPS {
         for previews in [false, true] {
-            if app == App::Verity && previews {
-                continue;
-            }
-            let response = g.refresh(app, previews, false);
-            if app == App::Verity
-                && let Err(err) = &response
-            {
-                let msg = err.to_string();
-                assert!(msg.contains("404") || msg.contains("No published"));
-                println!("Verity {msg}");
-                continue;
-            }
-            let s = response.unwrap();
+            let s = g.refresh(app, previews, false).unwrap();
             println!(
                 "{} {} {} {:?}",
                 app.name(),
@@ -33,10 +21,33 @@ fn public_feeds() {
                 s.release.tag_name,
                 s.blocked
             );
-            if app != App::Verity {
-                let m = s.manifest(app, previews, now()).unwrap();
-                for t in m.targets {
-                    s.release.image_asset(app, &t).unwrap();
+            let m = s.manifest(app, previews, now()).unwrap();
+            for t in &m.targets {
+                s.release.image_asset(app, t).unwrap();
+                let checks = s.release.checksums(app, &m.version, t).unwrap();
+                if app == App::Verity {
+                    use verity_core::{github::small_asset, trust};
+                    let list = s.release.signed_list(app).unwrap().unwrap();
+                    let sig = s.release.companion(app, "SHA256SUMS.sig", 64).unwrap();
+                    let signature = small_asset(&mut g.client, app, &s.release, sig, 64).unwrap();
+                    assert_eq!(checks.len(), 2);
+                    for file in checks {
+                        let data =
+                            small_asset(&mut g.client, app, &s.release, file, 128 * 1024).unwrap();
+                        let text = std::str::from_utf8(&data).unwrap();
+                        assert_eq!(trust::checksum(text, &t.name).unwrap(), t.sha256);
+                        if file == list {
+                            trust::verify_inventory(app, &data, &signature).unwrap();
+                            for asset in &s.release.assets {
+                                if asset != list && asset != sig {
+                                    assert_eq!(
+                                        Some(trust::checksum(text, &asset.name).unwrap().as_str()),
+                                        asset.hash().unwrap()
+                                    );
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

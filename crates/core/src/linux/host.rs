@@ -262,7 +262,7 @@ impl Platform {
             ensure!(self.v3, "This edition requires an x86-64-v3 CPU.");
         }
         let glibc = match (app, edition) {
-            (App::LinkWatch, "x86_64") => 36,
+            (App::LinkWatch | App::Verity, "x86_64") => 36,
             (App::LinkWatch, "x86_64-v3") => 44,
             (App::LinkWatch, "x86_64-system-qt") => {
                 ensure!(
@@ -315,7 +315,9 @@ pub fn requirements(app: App, version: &semver::Version, edition: &str) -> &'sta
         App::Vocum => {
             "Requires x86-64-v3, glibc 2.43+, NVIDIA CUDA compute capability 5.2+, PipeWire with WirePlumber and desktop graphics."
         }
-        App::Verity => "Monitor only. Install Verity updates separately.",
+        App::Verity => {
+            "Requires glibc 2.36+ and desktop graphics. This update keeps the current installation path."
+        }
     }
 }
 
@@ -341,9 +343,11 @@ pub fn open_release(app: App, tag: Option<&str>) -> Result<()> {
     command.arg(url);
     detach(command)
 }
-pub(super) fn host_command(path: impl AsRef<std::ffi::OsStr>) -> Command {
+pub(crate) fn host_command(path: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut cmd = Command::new(path);
     for name in [
+        "VERITY_RESTART_V1",
+        "VERITY_RESTORED_V1",
         "APPIMAGE_SILENT_INSTALL",
         "APPIMAGE_MOUNT_DIR",
         "QML_IMPORT_PATH",

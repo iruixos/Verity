@@ -52,6 +52,9 @@ pub(crate) struct LoginStatus {
 
 impl Paths {
     pub fn current() -> Result<Self> {
+        Self::for_executable(env::current_exe()?)
+    }
+    pub(crate) fn for_executable(exe: PathBuf) -> Result<Self> {
         let initial = PathBuf::from(env::var_os("HOME").context("HOME is unavailable")?);
         ensure!(initial.is_absolute(), "Expected an absolute home directory");
         let home = initial.canonicalize()?;
@@ -66,7 +69,6 @@ impl Paths {
                 p
             }
         };
-        let exe = env::current_exe()?;
         // The desktop entry must launch the outer AppImage, never a transient
         // extracted binary. An unrelated parent's APPIMAGE environment does
         // not establish our identity.
@@ -177,7 +179,7 @@ impl Paths {
             app.name()
         ))
     }
-    fn verify_current_image(&self) -> Result<()> {
+    pub(crate) fn verify_current_image(&self) -> Result<()> {
         let before = self
             .portable
             .as_ref()

@@ -511,6 +511,46 @@ static void exerciseLayout(Shell *s, const QString &theme) {
   capture(s->manager, theme + "-compact");
   s->manager->resize(1100, 690);
   capture(s->manager, theme + "-wide");
+  // Exercise the real review UI with the public 0.1.1 release data.
+  // There is no matching approval token in the worker. Always cancel.
+  const QJsonObject portable{
+      {"app", "Verity"},
+      {"slug", "verity"},
+      {"prior", "0.1.0"},
+      {"next", "0.1.1"},
+      {"size", 34343468},
+      {"channel", "Stable"},
+      {"name", "Verity-0.1.1-x86_64.AppImage"},
+      {"edition", "x86_64"},
+      {"repo", "https://github.com/iruixos/Verity"},
+      {"tag", "release-0.1.1"},
+      {"method", "Standalone AppImage"},
+      {"digest",
+       "56f68052d1a67d4190db9d30ed9fbb4de9e7867081399933f334eb3489477ed2"},
+      {"requirements", "Requires glibc 2.36+ and desktop graphics. This update "
+                       "keeps the current installation path."},
+      {"destination", "/home/example/Applications/Verity.AppImage"},
+      {"notes", "Example review. Tray indicators, compact History and time "
+                "format settings."}};
+  auto integrated = portable;
+  integrated["gear"] = true;
+  integrated["method"] = "Gear Lever";
+  integrated["launcher"] =
+      "/home/example/.local/share/applications/verity.desktop";
+  integrated["destination"] = "/home/example/AppImages/verity.appimage";
+  for (const auto &choice : {portable, integrated}) {
+    s->review({{"token", 0}, {"choices", QJsonArray{choice}}});
+    waitFor([&] { return s->popup && s->popup->isVisible(); },
+            "restart dialog");
+    auto confirm = find(s->popup, "Update and restart Verity");
+    require(confirm && confirm->isEnabled() && find(s->popup, "Cancel review"),
+            "restart actions");
+    require(confirm->text() == "Update and restart", "explicit restart");
+    capture(s->popup,
+            theme + (choice["gear"].toBool() ? "-restart-gear" : "-restart"));
+    escape(s->popup);
+    require(!s->working && !s->popup, "escape cancels restart");
+  }
   s->manager->resize(900, 582);
   s->state = saved;
   s->refreshViews();
@@ -739,6 +779,12 @@ static void exerciseWindows(Shell *s) {
     }
   };
   check(s->compact, "tray-100", 100);
+  // Desktop font scaling is already reflected in the 100% panel. The
+  // independent tray zoom should scale that width until it hits the screen.
+  const int initialTrayWidth = s->compact->width();
+  require(initialTrayWidth >=
+              qMin(qRound(382 * ui::textScale()), area.width() - 10),
+          "tray fits desktop font");
   checkPanelHelp(s, 100);
   checkQuitSize(s, 100);
   click(s->compact, "Open application manager");
@@ -954,8 +1000,8 @@ static void exerciseWindows(Shell *s) {
     check(s->compact, "tray" + suffix, value);
     checkPanelHelp(s, value);
     checkQuitSize(s, value);
-    require(s->compact->width() ==
-                qMin(qRound(382 * value / 100.), area.width() - 10),
+    require(s->compact->width() == qMin(qRound(initialTrayWidth * value / 100.),
+                                        area.width() - 10),
             "tray zoom");
     s->navigate("Settings");
     QTest::qWait(90);

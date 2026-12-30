@@ -78,12 +78,12 @@ pub(super) fn start(instance: &Instance, extract: bool) -> Result<std::process::
     super::host::spawn(command)
 }
 
-pub(super) fn mounted_program(app: App, path: &Path) -> bool {
+pub(crate) fn mounted_program(app: App, path: &Path) -> bool {
     let relative = match app {
         App::LinkWatch => "usr/lib/linkwatch/linkwatch",
         App::DiskLens => "usr/bin/disklens",
         App::Vocum => "usr/bin/vocum",
-        _ => return false,
+        App::Verity => "usr/bin/verity",
     };
     path.ends_with(relative)
         && path.ancestors().any(|p| {

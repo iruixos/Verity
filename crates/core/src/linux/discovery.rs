@@ -65,7 +65,7 @@ impl Method {
                 "Gear Lever has a saved record but no matching menu launcher. To list the file there, open it with Gear Lever and review its integration, then rescan. Verity will not replace this file."
             }
             Self::SelfMonitor => {
-                "Verity only monitors its own releases. Close it and update through the original installation method."
+                "Use the original installation method. Only the running, verified Verity AppImage can update and restart here."
             }
             Self::Manual => {
                 "Use the original installation instructions. Verity cannot safely replace this installation."
@@ -81,7 +81,8 @@ impl Method {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Identity {
     pub dev: u64,
     pub ino: u64,
@@ -166,6 +167,24 @@ impl Instance {
         let mut value = self.app.name().as_bytes().to_vec();
         value.extend(self.path.as_os_str().as_encoded_bytes());
         trust::sha256(&value)[..24].to_owned()
+    }
+    pub(crate) fn current_verity(&self, paths: &Paths) -> bool {
+        self.app == App::Verity
+            && (self.method == Method::SelfMonitor
+                || self.path == paths.executable && paths.portable.is_some() && paths.attached())
+    }
+    // Never expose Verity to the normal replacement, migration or version picker.
+    pub(crate) fn restartable(&self) -> bool {
+        self.app == App::Verity
+            && self.identity.is_some()
+            && self.image.as_ref().is_some_and(|i| {
+                i.app == App::Verity && !i.historical && Some(&i.build) == self.build.as_ref()
+            })
+            && match self.method {
+                Method::Standalone => self.gear.is_none(),
+                Method::GearLever => self.gear.is_some(),
+                _ => false,
+            }
     }
     /// Gear Lever retains exclusive responsibility for its own files.
     pub fn supports_update(&self) -> bool {
@@ -331,6 +350,14 @@ fn gear_entries(p: &Paths) -> BTreeMap<PathBuf, App> {
             if let Some(n) = line.strip_prefix("name = ") {
                 name = app_name(n);
             }
+            if p.portable.is_some()
+                && line.split_once('=').is_some_and(|(key, value)| {
+                    key.trim() == "file_path" && Path::new(value.trim()) == p.executable
+                })
+            {
+                entries.insert(p.executable.clone(), App::Verity);
+                continue;
+            }
             if let (Some(app), Some(path)) = (name, line.strip_prefix("file_path = ")) {
                 let path = PathBuf::from(path);
                 if state::valid_path(&path) && image_ext(&path) {
@@ -434,8 +461,20 @@ fn candidates(
             if e.path().extension().is_none_or(|s| s != "desktop") {
                 continue;
             }
-            let Some((app, path, gear)) = read_text(&e.path()).and_then(|s| desktop_hint(&s))
-            else {
+            let Some(text) = read_text(&e.path()) else {
+                continue;
+            };
+            // A custom or damaged manager entry cannot establish ownership,
+            // but must still veto the standalone update path.
+            if paths.portable.is_some()
+                && text.contains(paths.executable.to_string_lossy().as_ref())
+                && (text.contains("DESKTOPINTEGRATION=")
+                    || text.contains("X-AppImage-")
+                    || text.contains("AppImageLauncher"))
+            {
+                paths_found.insert(paths.executable.clone(), (App::Verity, true));
+            }
+            let Some((app, path, gear)) = desktop_hint(&text) else {
                 continue;
             };
             if state::valid_path(&e.path()) {
@@ -783,6 +822,17 @@ fn gear_launcher(paths: &Paths, found: &Instance) -> bool {
 }
 
 pub fn discover(paths: &Paths, settings: &Settings, index: &Index, system: bool) -> Vec<Instance> {
+    discover_version(paths, settings, index, system, crate::VERSION)
+}
+
+/// The restart helper must re-detect the new image before it can launch it.
+pub(crate) fn discover_version(
+    paths: &Paths,
+    settings: &Settings,
+    index: &Index,
+    system: bool,
+    version: &str,
+) -> Vec<Instance> {
     let mut result = Vec::new();
     if system {
         native(paths, &mut result);
@@ -797,7 +847,7 @@ pub fn discover(paths: &Paths, settings: &Settings, index: &Index, system: bool)
     let attached = paths.attached();
     for (path, (app, gear)) in candidates(paths, settings, &mut launchers) {
         if path == paths.executable && attached {
-            integrated = app == App::Verity && gear;
+            integrated = gear;
             continue;
         }
         if path.symlink_metadata().is_err() {
@@ -834,7 +884,7 @@ pub fn discover(paths: &Paths, settings: &Settings, index: &Index, system: bool)
         });
         found.manual = manual;
         if app == App::Verity && matches_running(paths, &found) {
-            found.build = app.parse_version(crate::VERSION, 1).ok();
+            found.build = app.parse_version(version, 1).ok();
             found.architecture = std::env::consts::ARCH.into();
             found.confidence =
                 "SHA-256 matches the Verity AppImage used to start this session.".into();
@@ -862,7 +912,7 @@ pub fn discover(paths: &Paths, settings: &Settings, index: &Index, system: bool)
                 app,
                 Method::SelfMonitor,
                 paths.executable.clone(),
-                app.parse_version(crate::VERSION, 1).ok(),
+                app.parse_version(version, 1).ok(),
                 "Running Verity build",
             );
             if paths.executable == native
@@ -884,6 +934,16 @@ pub fn discover(paths: &Paths, settings: &Settings, index: &Index, system: bool)
                 verity.confidence = "Running Verity AppImage · integrated by Gear Lever".into();
             } else if paths.portable.is_some() {
                 verity.confidence = "Running Verity AppImage".into();
+            }
+            if paths.portable.is_some()
+                && attached
+                && let Ok(found) = inspect_image(paths, app, &paths.executable, integrated, index)
+                && found.identity == paths.portable
+                && found.build == verity.build
+                && found.image.is_some()
+            {
+                verity = found;
+                verity.confidence = "Running Verity AppImage · publisher signature, SHA-256 and build identity verified".into();
             }
             verity.architecture = std::env::consts::ARCH.into();
             result.push(verity);
@@ -925,7 +985,7 @@ pub fn discover(paths: &Paths, settings: &Settings, index: &Index, system: bool)
         }
     }
     super::gear::associate(paths, &mut result);
-    result.sort_by_key(|i| (i.app, i.method != Method::SelfMonitor));
+    result.sort_by_key(|i| (i.app, !i.current_verity(paths)));
     result
 }
 

@@ -10,6 +10,11 @@ private=$(mktemp -d /tmp/verity-kwin-XXXXXXXX)
 trap 'python3 -IB -c "import shutil,sys;shutil.rmtree(sys.argv[1])" "$private"' EXIT
 for target in "$@";do [[ $target == /* && -x $target ]];done
 export HOME="$private/home" XDG_RUNTIME_DIR="$private/run"
+if [[ ${VERITY_TEST_RESTART_GEAR:-0} == 1 ]]; then
+    [[ -f /.verity-gear-fixture && -d /home/test && -z "$(ls -A /home/test)" ]]
+    export HOME=/home/test
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
 export TMPDIR="$private"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
 mkdir -p -m700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/org.iruixos.verity"

@@ -60,6 +60,14 @@ def plugins(directory):
 
 def bundle(root, binary):
     prefix = stage(root, binary)
+    # This one-shot process must survive the old mount disappearing.
+    # It cannot depend on bundled Qt or any other library inside the mount.
+    helper = binary.with_name("verity-restart")
+    dependencies = output("readelf", "-d", helper)
+    needed = set(re.findall(r"\(NEEDED\).*?\[(.*?)\]", dependencies))
+    if not needed or needed - {"libc.so.6", "libgcc_s.so.1", "ld-linux-x86-64.so.2", "libm.so.6"}:
+        raise ValueError(f"Unexpected restart helper dependencies: {needed}")
+    copy(helper, prefix / "libexec/verity-restart", 0o755)
     copy(HERE / "AppRun", root / "AppRun", 0o755)
     # A portable desktop entry has a single launch command that desktop
     # integrators can rewrite to the user's chosen image path.
@@ -112,7 +120,11 @@ def main():
         if tier != 1 or tuple(map(int, libc.split("."))) > (2, 36):
             raise ValueError("The portable release needs baseline x86-64 and glibc <= 2.36.")
         (root / "usr/share/verity/build.json").write_text(json.dumps(info, sort_keys=True) + "\n")
-        build_image(root, RUNTIME, args.out / IMAGE, marker(info))
+        # Bind the helper to the signed outer bytes, even in extract-and-run
+        # mode. Keep the existing v1 identity at EOF for older scanners.
+        helper = root / "usr/libexec/verity-restart"
+        trailer = b"\0Verity-Restart-v1\0" + hashlib.sha256(helper.read_bytes()).digest()
+        build_image(root, RUNTIME, args.out / IMAGE, trailer + marker(info))
 
 
 if __name__ == "__main__":

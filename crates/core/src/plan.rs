@@ -78,6 +78,12 @@ impl Plan {
     }
     pub fn validate_signed(&self, at: u64) -> Result<()> {
         let app = self.app();
+        if app == App::Verity {
+            ensure!(
+                !self.selected && self.migration.is_none() && self.instance.restartable(),
+                "Only verified updates of the running Verity AppImage are supported."
+            );
+        }
         let m = if self.selected {
             self.snapshot.for_selection(app, self.previews, at)?
         } else {
@@ -124,7 +130,8 @@ impl Plan {
         }
         if !self.new_install() {
             ensure!(
-                self.instance.supports_update() && self.instance.path == self.destination,
+                (self.instance.supports_update() || self.instance.restartable())
+                    && self.instance.path == self.destination,
                 "Installation ownership changed"
             );
             let before = self
@@ -185,7 +192,7 @@ impl Row {
             return "Version unknown";
         }
         if self.pending() && self.plans.is_empty() {
-            return if self.local.supports_update() {
+            return if self.local.supports_update() || self.local.restartable() {
                 "Needs review"
             } else {
                 "External update"
@@ -258,7 +265,8 @@ impl Planner<'_> {
             }
             return row;
         }
-        if edition.is_some()
+        if app != App::Verity
+            && edition.is_some()
             && instance
                 .build
                 .as_ref()
@@ -300,18 +308,25 @@ impl Planner<'_> {
             .into();
             return row;
         }
-        if instance.app == App::Verity {
-            row.reason = Method::SelfMonitor.guidance().into();
-            return row;
-        }
-        if instance.installed() && !instance.supports_update() {
+        if app == App::Verity {
+            if let Err(e) = crate::install::restart::eligible(self.paths, instance) {
+                row.reason = e.to_string();
+                return row;
+            }
+        } else if instance.installed() && !instance.supports_update() {
             row.reason = instance.method.guidance().into();
             return row;
         }
         match manifest.and_then(|m| self.plans(instance, snapshot, pref.previews, &m, false)) {
             Ok(plans) => {
                 row.plans = plans;
-                row.reason=if instance.method == Method::GearLever {
+                row.reason=if app == App::Verity {
+                    if instance.gear.is_some() {
+                        "Verity will close after verification. Gear Lever will replace this entry, then Verity will reopen."
+                    } else {
+                        "Verity will verify the release, close, replace this AppImage and reopen. Your settings and shortcuts will stay in place."
+                    }
+                } else if instance.method == Method::GearLever {
                     "Verity verifies the download and saves the previous image. Gear Lever replaces the selected entry and refreshes its launcher."
                 } else {
                     "Publisher signature verified. Verity will check the image size, SHA-256 and embedded identity before installing."
@@ -418,7 +433,11 @@ impl Planner<'_> {
                 previews,
                 image,
                 destination,
-                extract: self.platform.extract,
+                extract: if app == App::Verity {
+                    self.paths.extract_login
+                } else {
+                    self.platform.extract
+                },
                 asset,
                 checksums,
                 selected,
@@ -485,10 +504,13 @@ pub fn audited_switch(i: &Image) -> bool {
 /// Every existing instance gets a separate review. Missing applications,
 /// unverified releases and unsupported owners can never enter Update all.
 pub fn batch(rows: &[Row]) -> Vec<Plan> {
-    rows.iter()
+    let mut plans: Vec<_> = rows
+        .iter()
         .filter(|r| r.eligible_update() && r.plans.len() == 1 && !r.plans[0].selected())
         .map(|r| r.plans[0].clone())
-        .collect()
+        .collect();
+    plans.sort_by_key(|p| p.app() == App::Verity);
+    plans
 }
 
 #[cfg(test)]
@@ -562,5 +584,171 @@ mod tests {
                 .plans
                 .is_empty()
         );
+    }
+}
+
+/// Authenticated past releases allow exercising the real trust policy
+/// offline without an override for the production key or the running build.
+#[cfg(test)]
+pub(crate) fn verified_pair() -> Plan {
+    use crate::{linux::Identity, releases::fixture::snapshot};
+    let a = App::Verity;
+    let before = snapshot(a, "release-0.1.0").manifest(a, false, 1).unwrap();
+    let mut snap = snapshot(a, "release-0.1.1");
+    let after = snap.manifest(a, false, 1).unwrap();
+    let image = after.image(&after.targets[0]).unwrap();
+    let asset = snap.release.image_asset(a, &image.target).unwrap().clone();
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../tests/verity-0.1.1.json")).unwrap();
+    let signature = crate::trust::Proof {
+        raw: String::new(),
+        signature: fixture["signature"].as_str().unwrap().into(),
+    }
+    .signature_bytes()
+    .unwrap();
+    for (name, bytes) in [
+        (
+            "SHA256SUMS".into(),
+            fixture["text"].as_str().unwrap().as_bytes(),
+        ),
+        ("SHA256SUMS.sig".into(), &signature[..]),
+        (
+            format!("{}.sha256", asset.name),
+            fixture["sidecar"].as_str().unwrap().as_bytes(),
+        ),
+    ] {
+        snap.release.assets.push(Asset {
+            id: snap.release.assets.len() as u64 + 1,
+            size: bytes.len() as u64,
+            state: "uploaded".into(),
+            content_type: None,
+            browser_download_url: format!("{}/releases/download/{}/{}", a.repo(), after.tag, name),
+            name,
+            digest: Some(format!("sha256:{}", crate::trust::sha256(bytes))),
+        });
+    }
+    let checksums = snap
+        .release
+        .checksums(a, &after.version, &image.target)
+        .unwrap()
+        .into_iter()
+        .cloned()
+        .collect();
+    let old = before.image(&before.targets[0]).unwrap();
+    let destination = PathBuf::from("/nonexistent/Verity.AppImage");
+    let mut instance = Instance::basic(
+        a,
+        Method::Standalone,
+        destination.clone(),
+        Some(old.build.clone()),
+        "fixture",
+    );
+    instance.identity = Some(Identity {
+        dev: 1,
+        ino: 2,
+        mode: 0o755,
+        size: old.target.size,
+        ctime: (0, 0),
+    });
+    instance.image = Some(old);
+    Plan {
+        instance,
+        snapshot: snap,
+        previews: false,
+        image,
+        destination,
+        extract: false,
+        asset,
+        checksums,
+        selected: false,
+        migration: None,
+    }
+}
+
+#[cfg(test)]
+mod restart_tests {
+    use super::*;
+
+    #[test]
+    fn restart_never_uses_the_regular_adapter_or_version_picker() {
+        let mut p = verified_pair();
+        p.validate_signed(1).unwrap();
+        assert!(!p.instance.supports_update() && p.instance.restartable());
+        assert!(!audited_switch(&p.image));
+        p.selected = true;
+        assert!(p.validate_signed(1).is_err());
+        p.selected = false;
+        for owner in [
+            Method::SelfMonitor,
+            Method::Manual,
+            Method::Unknown,
+            Method::Pacman,
+            Method::Rpm,
+            Method::Dpkg,
+            Method::GearLever,
+            Method::GearRecord,
+            Method::Flatpak,
+            Method::Missing,
+            Method::Managed,
+        ] {
+            p.instance.method = owner;
+            assert!(p.validate_signed(1).is_err(), "{owner:?}");
+        }
+        p.instance.method = Method::Standalone;
+        p.instance.build = Some(p.image.build.clone());
+        p.instance.image = Some(p.image.clone());
+        assert!(p.validate_signed(1).is_err());
+    }
+
+    #[test]
+    fn no_rollback_or_missing_release_proof() {
+        let p = verified_pair();
+        let expires = p.snapshot.manifest(App::Verity, false, 1).unwrap().expires;
+        assert!(p.validate_signed(expires).is_err());
+        for ix in 0..p.snapshot.release.assets.len() {
+            let mut q = p.clone();
+            q.snapshot.release.assets[ix].digest = None;
+            assert!(q.validate_signed(1).is_err(), "index {ix}");
+            let mut q = p.clone();
+            q.snapshot.release.assets.remove(ix);
+            assert!(q.validate_signed(1).is_err(), "index {ix}");
+        }
+        let mut q = p.clone();
+        q.snapshot.proof.as_mut().unwrap().signature = "00".repeat(64);
+        assert!(q.validate_signed(1).is_err());
+        let mut q = p.clone();
+        q.snapshot.release.tag_name = "release-0.1.0".into();
+        assert!(q.validate_signed(1).is_err());
+        let mut q = p.clone();
+        q.destination.push("other");
+        assert!(q.validate_signed(1).is_err());
+        let mut q = p.clone();
+        q.instance.build = Some(App::Verity.parse_version("9.0.0", 1).unwrap());
+        q.instance.image.as_mut().unwrap().build = q.instance.build.clone().unwrap();
+        assert!(q.validate_signed(1).is_err());
+    }
+
+    #[test]
+    fn restart_is_last_and_stale_releases_are_excluded() {
+        let p = verified_pair();
+        let mut self_update = Row {
+            local: p.instance.clone(),
+            latest: Some(p.image.build.clone()),
+            comparison: Comparison::Newer,
+            plans: vec![p],
+            reason: String::new(),
+            fresh: true,
+            notification_key: String::new(),
+        };
+        let mut other = self_update.clone();
+        other.local.app = App::LinkWatch;
+        other.plans[0].instance.app = App::LinkWatch;
+        let steps = batch(&[self_update.clone(), other]);
+        assert_eq!(
+            steps.iter().map(Plan::app).collect::<Vec<_>>(),
+            [App::LinkWatch, App::Verity]
+        );
+        self_update.fresh = false;
+        assert!(batch(&[self_update]).is_empty());
     }
 }

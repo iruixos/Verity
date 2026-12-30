@@ -22,6 +22,7 @@ stage:
 packages:
 	$(PYTHON) -IB packaging/linux/packages.py --binary "$(BINARY)" --out "$(OUT)"
 appimage:
+	$(CARGO) build --locked --release -p verity-core --bin verity-restart
 	$(PYTHON) -IB packaging/appimage/build.py --binary "$(BINARY)" --out "$(OUT)"
 source:
 	$(PYTHON) -IB tools/source.py --out "$(OUT)"

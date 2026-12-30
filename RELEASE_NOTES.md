@@ -1,24 +1,22 @@
-![Verity 0.1.1](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.1/docs/readme-header-0.1.1.png)
+![Verity 0.1.2](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.2/docs/readme-header-0.1.2.png)
 
-# Verity 0.1.1
+# Verity 0.1.2
 
-Stable · `release-0.1.1` · Linux x86-64
+Stable · `release-0.1.2` · Linux x86-64
 
-## What’s new
+## Update and restart
 
-- The tray icon shows an **orange up arrow** for ready updates or a **yellow caution sign** when you need to review something. If both apply, the caution sign takes priority. Hover for the update count.
-- **Update all** appears only when there are eligible updates. A magenta-to-orange button opens the application manager. Silver, orange and green cards show installed apps, updates and apps that are up to date.
-- **History** starts with compact summaries. Open an entry to see the path, verification results and any error. Opening a failed entry clears its alert and keeps the record.
-- **Settings** keeps each release channel visible. Expand an app for check schedules, pauses and installation options. The animated iruixos box follows your desktop’s motion preference automatically.
-- Choose **System**, **12-hour** or **24-hour** under **Settings → General → Time format**. System is the default.
+Starting with this version, you can install future Verity updates from the tray or application manager. Choose **Review** beside Verity, check the version and destination, then choose **Update and restart**. Verity reopens the manager with your existing settings and history.
 
-## Fixes
+- A standalone AppImage keeps its path. For a supported Gear Lever installation, Gear Lever replaces the existing entry.
+- **Update all and restart** handles your other apps first. Scheduled checks never install an update or restart Verity.
+- Verity verifies the publisher signatures, download and build identity, then tests the new build before closing. A temporary helper waits for the running copy to exit.
+- If the new build exits during startup, Verity tries to restore and reopen the previous verified copy. Open **History** to see the result and backup location.
 
-- **Show** can restore a running Vocum window from its tray on Btrfs systems where the AppImage supervisor and mount have different process trees. Verity verifies the running copy before requesting focus.
-- Settings keeps the selected heading highlighted when the last two sections fit on screen together.
+## Installing 0.1.2
 
-## Upgrading
+**0.1.0 and 0.1.1 need one manual upgrade.** Choose **Quit Verity** first. Verify `Verity-0.1.2-x86_64.AppImage` using the signed checksum inventory. Keep the same path and filename for a standalone image. If you use Gear Lever, replace the existing entry there. Reopen Verity and check **About**.
 
-Quit the running copy of Verity before opening the new one. For the portable edition, verify `Verity-0.1.1-x86_64.AppImage` using the signed checksum inventory. Keep your existing installation method and location. If you use Gear Lever, replace the existing entry there. For a native package, use your package manager. Existing settings and history carry over.
+Native packages continue to use your distribution’s package manager. Unverified copies and unsupported integrations remain available for monitoring.
 
-[Installation and verification](https://github.com/iruixos/Verity/blob/release-0.1.1/README.md#get-started) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.1/docs/COMPATIBILITY.md)
+[Installation and verification](https://github.com/iruixos/Verity/blob/release-0.1.2/README.md#get-started) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.2/docs/COMPATIBILITY.md) · [Gear Lever](https://github.com/iruixos/Verity/blob/release-0.1.2/docs/GEAR-LEVER.md)

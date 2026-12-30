@@ -66,7 +66,7 @@ fn title(image: &Image) -> Option<&'static str> {
         App::DiskLens => Some("iruixos DiskLens"),
         App::Vocum if image.build.preview() => Some("Vocum Beta"),
         App::Vocum => Some("Vocum"),
-        App::Verity => None,
+        App::Verity => Some("Verity"),
     }
 }
 
@@ -81,7 +81,7 @@ fn owned(path: &Path) -> Result<Identity> {
 
 fn entry(paths: &Paths, i: &Instance, scope: &'static str) -> Result<Entry> {
     ensure!(
-        i.method == Method::GearLever && i.app != App::Verity && i.path.starts_with(&paths.home),
+        i.method == Method::GearLever && i.path.starts_with(&paths.home),
         AMBIGUOUS
     );
     let name = title(i.image.as_ref().context(AMBIGUOUS)?).context(AMBIGUOUS)?;
@@ -187,10 +187,17 @@ struct Installed {
 }
 
 impl Entry {
+    pub(crate) fn receipt(&self) -> (&str, &Path, &str) {
+        (self.scope, &self.launcher, &self.launcher_hash)
+    }
+
     pub fn compatible(&self, target: &Image) -> bool {
         title(target) == Some(self.name) && !target.historical
     }
     fn validate_inventory(&self, bytes: &[u8], path: &Path) -> Result<()> {
+        self.validate_entry(bytes, path, false)
+    }
+    fn validate_entry(&self, bytes: &[u8], path: &Path, reviewing_self: bool) -> Result<()> {
         let data: Inventory =
             serde_json::from_slice(bytes).context("Unreadable Gear Lever inventory")?;
         let desktop_id = self
@@ -211,7 +218,7 @@ impl Entry {
             AMBIGUOUS
         );
         ensure!(
-            found.running == Some(false),
+            found.running == Some(false) || reviewing_self && found.running == Some(true),
             "Gear Lever could not confirm the app is closed. Close it and retry."
         );
         Ok(())
@@ -244,6 +251,22 @@ impl Entry {
     }
 
     pub fn check(&self, paths: &Paths, instance: &Instance) -> Result<()> {
+        self.check_folder(paths, instance)?;
+        self.inventory(&instance.path)
+    }
+    // Read-only validation before the GUI exits. Both actual replacement
+    // prompts still require the strict, idle inventory check.
+    pub(crate) fn review_restart(&self, paths: &Paths, instance: &Instance) -> Result<()> {
+        ensure!(
+            instance.current_verity(paths) && instance.restartable(),
+            CHANGED
+        );
+        self.check_folder(paths, instance)?;
+        let mut cmd = self.command(false);
+        cmd.args(["--list-installed", "--json"]);
+        self.validate_entry(&exchange(cmd, |_| Ok(None))?, &instance.path, true)
+    }
+    fn check_folder(&self, paths: &Paths, instance: &Instance) -> Result<()> {
         ensure!(
             scope(paths) == Some(self.scope) && entry(paths, instance, self.scope)? == *self,
             CHANGED
@@ -265,7 +288,7 @@ impl Entry {
             state::valid_path(&folder) && instance.path.parent() == Some(&folder),
             "This copy is outside Gear Lever’s configured folder. Review it there."
         );
-        self.inventory(&instance.path)
+        Ok(())
     }
 
     /// 4.6.2 uses filecmp on its configured folder before removing the

@@ -25,6 +25,9 @@
 #include <QThread>
 #include <QWindow>
 #include <QWindowStateChangeEvent>
+#include <cstdlib>
+#include <dirent.h>
+#include <fcntl.h>
 #include <utility>
 using namespace ui;
 
@@ -148,6 +151,7 @@ Shell::Shell(const QString &mode) : QObject(qApp), engine(start()) {
   readAppearance("color-scheme");
   readAppearance("reduced-motion");
   activate(mode);
+  QTimer::singleShot(0, this, [this] { engine->window_ready(); });
 }
 Shell::~Shell() {
   notifier.reset();
@@ -942,7 +946,32 @@ static int mainLoop(const QString &mode) {
   return qApp->exec();
 }
 
+// The AppImage runtime holds a descriptor for its FUSE mount and a pipe
+// until this desktop exits. Keep them in this process only. Inheriting either
+// in the restart helper (or a launched application) can pin the old mount.
+// Do this before Qt starts any threads. No assumptions about descriptor
+// numbers.
+static void isolateRuntimeDescriptors() {
+  if (!qEnvironmentVariableIsSet("APPDIR") ||
+      !qEnvironmentVariableIsSet("APPIMAGE"))
+    return;
+  DIR *dir = opendir("/proc/self/fd");
+  if (!dir)
+    return;
+  while (const auto *entry = readdir(dir)) {
+    char *end = nullptr;
+    const auto fd = std::strtol(entry->d_name, &end, 10);
+    if (*end != '\0' || fd < 3 || fd == dirfd(dir))
+      continue;
+    const int flags = fcntl(int(fd), F_GETFD);
+    if (flags >= 0 && !(flags & FD_CLOEXEC))
+      fcntl(int(fd), F_SETFD, flags | FD_CLOEXEC);
+  }
+  closedir(dir);
+}
+
 int32_t desktop(rust::Str mode) {
+  isolateRuntimeDescriptors();
   int argc = 1;
   char name[] = "verity";
   char *argv[] = {name, nullptr};

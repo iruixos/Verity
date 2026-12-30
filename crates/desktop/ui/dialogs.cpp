@@ -347,8 +347,8 @@ void Shell::compareCopies(const QString &app) {
                             "or track all copies.",
                             "warning", true));
     if (name == "Verity")
-      body->addWidget(label("Verity always monitors the running copy. Close it "
-                            "before changing its installation.",
+      body->addWidget(label("Only the running Verity AppImage can update and "
+                            "restart here. Quit Verity before switching copies.",
                             "meta", true));
     if (group["identical"].toBool())
       body->addWidget(label("The verified application files are identical. "
@@ -568,7 +568,7 @@ void Shell::viewDetails(const QJsonObject &r) {
   field(info, "Last checked", when(r["checked"].toInteger()));
   field(info, "Source", val(r, "source"));
   auto verified = r["signed"].toBool();
-  if (!val(r, "tag").isEmpty() && app != "Verity") {
+  if (!val(r, "tag").isEmpty()) {
     info->addWidget(label(verified ? "Publisher signature verified"
                                    : "No verified installer",
                           verified ? "good" : "warning"));
@@ -824,9 +824,11 @@ void Shell::review(const QJsonObject &obj) {
        migration = first["migration"].isObject();
   bool selected = first["selected"].toBool(),
        older = first["downgrade"].toBool();
+  const bool restart = val(choices.last().toObject(), "app") == "Verity";
   auto title = batch       ? QString("Review %1 update%2")
                                  .arg(choices.size())
                                  .arg(choices.size() == 1 ? "" : "s")
+               : restart   ? "Review Verity update"
                : older     ? "Review downgrade"
                : selected  ? "Review version change"
                : migration ? "Review migration"
@@ -834,11 +836,18 @@ void Shell::review(const QJsonObject &obj) {
                            : "Review update";
   auto d = dialog(title, 545);
   connect(d, &QDialog::rejected, this, dismiss);
-  d->setProperty("suggestedHeight", choose || selected ? 690 : 650);
+  d->setProperty("suggestedHeight", restart              ? 760
+                                    : choose || selected ? 690
+                                                         : 650);
   auto l = column(d, 16, 12);
   heading(l, batch ? "verity" : val(first, "app"), title,
-          migration ? "Reuse the current settings. Removal of the original "
-                      "copy requires separate approval."
+          restart && choices.size() > 1
+              ? "Close the other apps first. Verity updates last, then reopens "
+                "the application manager."
+          : restart ? "Verity will close after verification and reopen the "
+                      "application manager with your current settings."
+          : migration ? "Reuse the current settings. Removal of the original "
+                        "copy requires separate approval."
           : install
               ? "New installation for this user. Existing files are never "
                 "overwritten."
@@ -898,8 +907,12 @@ void Shell::review(const QJsonObject &obj) {
   auto check = line(nullptr, 0, 8);
   check->addWidget(symbol("shield", 18, colors().good));
   check->addWidget(
-      label("Verity will recheck the release, verify the download and confirm "
-            "the installed version. No administrator access is needed.",
+      label(restart
+                ? "If the new version exits before startup finishes, Verity "
+                  "will try to restore and reopen the verified backup."
+                : "Verity will recheck the release, verify the download and "
+                  "confirm "
+                  "the installed version. No administrator access is needed.",
             "meta", true),
       1);
   l->addLayout(check);
@@ -908,16 +921,19 @@ void Shell::review(const QJsonObject &obj) {
   auto back = button("Cancel", "", "", "Cancel review", [d] { d->reject(); });
   actions->addWidget(back);
   auto approve =
-      button(older      ? "Downgrade"
+      button(restart ? (batch && choices.size() > 1 ? "Update all and restart"
+                                                    : "Update and restart")
+             : older ? "Downgrade"
              : selected ? "Switch version"
              : install  ? "Install"
              : batch    ? "Update all"
                         : "Update",
              "download", "primary",
-             selected  ? "Confirm version change"
-             : install ? "Confirm installation"
-                       : "Confirm update",
-             [this, d, token, first, proceed, ack] {
+             restart    ? "Update and restart Verity"
+             : selected ? "Confirm version change"
+             : install  ? "Confirm installation"
+                        : "Confirm update",
+             [this, d, token, first, proceed, ack, restart] {
                if (ack && !ack->isChecked())
                  return;
                auto edition = d->property("edition").toString();
@@ -926,6 +942,7 @@ void Shell::review(const QJsonObject &obj) {
                auto cmd = QJsonObject{{"cmd", "confirm"},
                                       {"token", token},
                                       {"edition", edition},
+                                      {"restart", restart},
                                       {"proceed", proceed->isChecked()}};
                if (ack)
                  cmd = QJsonObject{{"cmd", "switch"},

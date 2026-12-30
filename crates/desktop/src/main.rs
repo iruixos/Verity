@@ -13,6 +13,7 @@ use std::{
 use verity_core::{
     VERSION,
     controller::{self, Action},
+    install::restart::{self, Restart},
     state::Paths,
 };
 
@@ -25,11 +26,16 @@ mod bridge {
     extern "Rust" {
         type Engine;
         fn start() -> Result<Box<Engine>>;
+        fn window_ready(self: &mut Engine);
         fn descriptor(self: &Engine) -> i32;
         fn dispatch(self: &Engine, command: &str) -> bool;
         fn receive(self: &mut Engine) -> String;
     }
 }
+
+// The Rust handoff can only be committed by main after Qt has exited
+// cleanly. Destruction of a window or the worker alone cannot commit it.
+static RESTART: std::sync::Mutex<Option<Restart>> = std::sync::Mutex::new(None);
 
 struct Engine {
     notify: UnixStream,
@@ -37,10 +43,14 @@ struct Engine {
     rx: Option<Receiver<String>>,
     stop: Arc<AtomicBool>,
     cancel: Arc<AtomicBool>,
-    worker: Option<JoinHandle<()>>,
+    ready: Option<mpsc::Sender<()>>,
+    _running: Option<std::fs::File>,
+    worker: Option<JoinHandle<Option<Restart>>>,
 }
 fn start() -> Result<Box<Engine>, String> {
     let paths = Paths::current().map_err(|e| e.to_string())?;
+    let running = restart::running_lock(&paths).map_err(|e| e.to_string())?;
+    let (ready, started) = mpsc::channel();
     let (notify, mut wake) = UnixStream::pair().map_err(|e| e.to_string())?;
     for socket in [&notify, &wake] {
         socket.set_nonblocking(true).map_err(|e| e.to_string())?;
@@ -53,14 +63,16 @@ fn start() -> Result<Box<Engine>, String> {
     let worker = std::thread::Builder::new()
         .name("verity-monitor".into())
         .spawn(move || {
+            started.recv().ok()?;
             let emit = |v: serde_json::Value| {
                 if events.send(v.to_string()).is_ok() {
                     let _ = (&wake).write_all(&[1]);
                 }
             };
-            controller::run(paths, commands, &emit, quit, abort);
+            let restart = controller::run(paths, commands, &emit, quit, abort);
             emit(serde_json::json!({"kind":"stopped"}));
             let _ = wake.flush();
+            restart
         })
         .map_err(|e| e.to_string())?;
     Ok(Box::new(Engine {
@@ -69,10 +81,17 @@ fn start() -> Result<Box<Engine>, String> {
         rx: Some(rx),
         stop,
         cancel,
+        ready: Some(ready),
+        _running: running,
         worker: Some(worker),
     }))
 }
 impl Engine {
+    fn window_ready(&mut self) {
+        if let Some(tx) = self.ready.take() {
+            let _ = tx.send(());
+        }
+    }
     fn descriptor(&self) -> i32 {
         self.notify.as_raw_fd()
     }
@@ -115,8 +134,12 @@ impl Drop for Engine {
         self.cancel.store(true, Ordering::Release);
         let _ = self.tx.try_send(Action::Quit);
         drop(self.rx.take());
-        if let Some(w) = self.worker.take() {
-            let _ = w.join();
+        drop(self.ready.take());
+        if let Some(w) = self.worker.take()
+            && let Ok(Some(restart)) = w.join()
+            && let Ok(mut pending) = RESTART.lock()
+        {
+            *pending = Some(restart);
         }
     }
 }
@@ -150,5 +173,14 @@ fn main() {
         eprintln!("Run Verity as your desktop user.");
         std::process::exit(1);
     }
-    std::process::exit(bridge::desktop(mode))
+    let code = bridge::desktop(mode);
+    if let Ok(mut pending) = RESTART.lock()
+        && let Some(session) = pending.take()
+        && code == 0
+        && let Err(e) = session.after_clean_exit()
+    {
+        eprintln!("Could not restart Verity: {e}");
+        std::process::exit(1);
+    }
+    std::process::exit(code)
 }

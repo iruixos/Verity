@@ -74,7 +74,7 @@ This exercise checks that Applications, About and the panel fit at normal size w
 
 Use a dedicated offline test root or VM. For X11 provide Xvfb, Openbox, xdotool, X11 utilities and trayer or stalonetray. In that root, set `VERITY_ISOLATED_X11=1` and run `python3 -IB tests/x11.py /absolute/path/to/verity --edge bottom`. Repeat with top, left, right and none. Pass the absolute AppImage path to test extraction. In a guest with real FUSE use `--fuse` to require and observe a mount.
 
-For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.1-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
+For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.2-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
 
 The AppImage pass also points a temporary login shortcut at a missing file in the test home. It checks Cancel, session dismissal, reviewed repair, reviewed opt-out and the ordinary startup switch. The Rust tests cover stale entries, changed settings, symlinks and a changed running AppImage. The desktop-entry test validates native desktop actions and the portable launcher separately.
 
@@ -85,6 +85,33 @@ For a window restoration regression test, use a throwaway Plasma profile at 125%
 Run `bash tests/launch.sh /absolute/path/to/ui-test-binary /absolute/path/to/LinkWatch-1.1.1-x86_64.AppImage` in the isolated X11 root with `VERITY_ISOLATED_X11=1`. This launches a real, verified fixture. The test checks the selected copy, a competing copy, a misleading launcher, the running lock and both **Show** buttons targeting the original window.
 
 The separate Plasma exercise used an offline process namespace, temporary home, KWin’s virtual output, AT-SPI and signed LinkWatch 1.1.2 system-Qt, DiskLens 1.1.1 and Vocum 1.3.0 Beta 16 system-libraries AppImages. Each Show action had to return focus to the original window with the same PID. Terminating each private process restored Launch. Repeating the trial with all three executables started outside Verity exercised external discovery. Closing just DiskLens’s first-run dialog kept it marked running. Closing its main window restored Launch. These trials exercise process handling and window focus. They do not certify the apps' hardware features.
+
+## 0.1.2 restart coverage
+
+The core tests bind restart approval to the reviewed plan, require Verity last in a batch, check signature and inventory failures and exercise cancellation, interrupted exchanges, retained backups, substituted files and failed-build suppression. The Qt driver also opens and cancels standalone and Gear Lever reviews in both themes. Its historical version numbers illustrate the dialog only. Older production versions cannot initiate an in-app update.
+
+For an end-to-end test, use an **offline disposable** Debian 12 AppImage build root with the locked dependencies cached. Supply a fresh output path outside the checkout and a separate writable Cargo target. The fixture builder creates two test-only versions in a temporary source copy. It uses a disposable signing identity and replaces the HTTP transport only in that copy. Never distribute a fixture or place it in a release directory.
+
+```sh
+export CARGO_NET_OFFLINE=true
+export CARGO_TARGET_DIR=/work/fixture-target
+python3 -IB tests/restart_fixture.py /work/restart-fixtures
+```
+
+Mount the resulting folder read-only in the isolated KDE test environment above. With the signed companion fixtures available in `VERITY_TEST_ARTIFACTS`, run each scenario in a fresh session.
+
+```sh
+export VERITY_TEST_RESTART=/inputs/restart-fixtures
+for scenario in good batch mixed blocked choices corrupt withdrawn probe crash
+do
+  VERITY_TEST_SCENARIO="$scenario" bash tests/wayland.sh "/out/$scenario" \
+    "$VERITY_TEST_RESTART/old/Verity-0.0.71-x86_64.AppImage" || exit 1
+done
+```
+
+The harness uses AT-SPI, the real watcher and the normal confirmation controls. It checks cancellation, version changes, paths, preferences, backup contents, process exit, tray registration, History, rollback and suppression of a failed digest. The mixed case upgrades LinkWatch before Verity. The blocked case holds the earlier image lock. The withdrawal, changed choice, corruption and failed probe cases must preserve the original running process. The crash fixture passes the version probe but exits during GUI startup.
+
+The Gear Lever variant additionally requires the isolated Flatpak test environment used in `tests/gear.py`, the sentinel `/.verity-gear-fixture`, a private `/home/test` and `VERITY_TEST_RESTART_GEAR=1`. Repeat good and crash there. Separately exercise real FUSE mounts in a disposable guest. Verify that the old mount is released, one new mount appears on success or rollback, and no mount remains after Quit. Test settings continuity by opening 0.1.1 and 0.1.2 in sequence with the same private profile.
 
 ## 0.1.1 regression coverage
 
@@ -106,7 +133,7 @@ python3 -IB tests/ui.py target/debug/verity "$shots" --alerts --screen 1920x1080
 | D01–D05 | Empty, unknown and spoofed files, source parsing, multiple copies, unsafe paths, separate user/system Flatpak rows. Isolated Arch pacman detection of Vocum 1.2.4, Fedora user Flatpak and real package ownership queries. |
 | V01–V06 | Numeric comparisons, beta ordering, prefixes, unknown tags, package revisions and a preview ahead of stable. A change to an earlier version requires a separate explicit choice. |
 | R01–R07 | Transport fixtures for drafts, channels, pagination, ETag/304, stale cache, errors, 403/429, retries and coalescing. Public unauthenticated checks found the expected feeds. Verity had no published stable release. Empty feeds and failed requests have separate tests. |
-| A01–A05 | Bad or duplicate assets, unsupported edition, length, signature, digest, redirect, stale approval, policy races and target changes. Authenticated 129 catalog targets and six separately approved historical targets. |
+| A01–A05 | Bad or duplicate assets, unsupported edition, length, signature, digest, redirect, stale approval, policy races and target changes. Authenticated 131 catalog targets and six separately approved historical targets. |
 | I01–I07 | Isolated no-clobber, lock, cancellation, atomic exchange, recovery, backup retention and per-item failures. A real batch deliberately held a lock on the first copy and updated the second. Ownership probes include pacman, dpkg and RPM. |
 | U01–U06 | Native tray and login entry, keyboard traversal, small and scaled surfaces, contrast calculations, notification deduplication, cache/settings damage, plain text and local history. Native notifications use simulated release events. Real login and user screen-reader acceptance remain open. |
 | T01–T07 | Native registration, repeated activation, menu actions, Escape, close/reopen, quit, fallback, shared state, multi-output fractional KWin and launcher selection. Two real LinkWatch copies and a malformed Exec fixture in a disposable session tested launch selection. Physical mixed-DPI coverage remains open. |
@@ -116,4 +143,4 @@ python3 -IB tests/ui.py target/debug/verity "$shots" --alerts --screen 1920x1080
 | Running and placement | Normal and forced exits, Show across duplicate rows, process identity, direct and forwarded Plasma launch, tray activation and panel clearance. |
 | Packaging | Desktop and AppStream validation, image contents and baseline, isolated package payloads, Debian and Fedora package transactions in diskless guests, unprivileged FUSE guest plus extract-and-run, signed inventory and matching source checks. See [compatibility](COMPATIBILITY.md) for scope. |
 
-The default suite had 63 passing core tests during qualification. Additional environment-dependent checks are intentionally separate. Dark and light text samples met 4.5:1, with measured minima of 6.27:1 and 5.33:1 respectively for the tested combinations. Control boundaries and focus samples were checked at 3:1. The small drop-down chevron measured 4.06:1 on the dark control and 3.10:1 on the light control. These calculations and accessibility-tree checks do not substitute for a user accessibility review.
+The default suite had 82 passing core tests during qualification. Additional environment-dependent checks are intentionally separate. Dark and light text samples met 4.5:1, with measured minima of 6.27:1 and 5.33:1 respectively for the tested combinations. Control boundaries and focus samples were checked at 3:1. The small drop-down chevron measured 4.06:1 on the dark control and 3.10:1 on the light control. These calculations and accessibility-tree checks do not substitute for a user accessibility review.

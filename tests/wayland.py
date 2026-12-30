@@ -23,7 +23,10 @@ from gi.repository import Atspi, GLib
 
 if not __debug__:
     raise RuntimeError("Run the isolated Wayland tests with Python assertions enabled")
-assert os.environ["HOME"].startswith("/tmp/verity-kwin-")
+assert os.environ["HOME"].startswith("/tmp/verity-kwin-") or (
+    os.getenv("VERITY_TEST_RESTART_GEAR") == "1" and os.getenv("VERITY_TEST_RESTART")
+    and os.environ["HOME"] == "/home/test" and Path("/.verity-gear-fixture").is_file()
+)
 assert os.environ["WAYLAND_DISPLAY"] == "verity-test"
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
@@ -497,7 +500,7 @@ def notification_check(binary):
             }
         )
     )
-    tag = "release-0.1.2"
+    tag = "release-9.0.0"
     fixture = {
         "id": 42,
         "tag_name": tag,
@@ -653,7 +656,12 @@ def vocum_check(binary, source):
                     process.wait(timeout=5)
 
 
-if peer_path := os.getenv("VERITY_TEST_VOCUM"):
+if fixture := os.getenv("VERITY_TEST_RESTART"):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from restart_wayland import exercise
+    exercise(fixture, os.environ.get("VERITY_TEST_SCENARIO", "good"),
+             items, children, desktop, find, press, until)
+elif peer_path := os.getenv("VERITY_TEST_VOCUM"):
     vocum_check(sys.argv[1], Path(peer_path).resolve(strict=True))
 else:
     for index, target in enumerate(sys.argv[1:]):

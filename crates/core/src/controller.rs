@@ -58,6 +58,8 @@ pub enum Action {
         edition: String,
         #[serde(default)]
         proceed: bool,
+        #[serde(default)]
+        restart: bool,
     },
     Dismiss {
         token: u64,
@@ -124,6 +126,7 @@ struct Controller<T> {
     instances: Vec<Instance>,
     activity: linux::Activity,
     review: Option<Review>,
+    restart: Option<install::restart::Restart>,
     removal: Option<(u64, migration::Removal)>,
     serial: u64,
     next: u64,
@@ -167,6 +170,20 @@ impl<T: Transport> Controller<T> {
             if let Some(p) = r.snapshot.as_ref().and_then(|s| s.proof.as_ref()) {
                 let _ = trust::add_proof(&mut index, p, *app);
                 catalog.add(*app, p);
+            }
+        }
+        match install::restart::recover(&local.paths, &index) {
+            Ok(Some(message)) => {
+                local.warning.push_str(&message);
+                if let Ok(history) = state::load(&local.paths.history(), 2 * 1024 * 1024) {
+                    local.history = history;
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                local.warning.push_str(&format!(
+                    "Verity restart needs review. Keep the previous image. {e} "
+                ));
             }
         }
         match install::recover(&local.paths, &index) {
@@ -231,6 +248,7 @@ impl<T: Transport> Controller<T> {
             instances,
             activity: linux::Activity::default(),
             review: None,
+            restart: None,
             removal: None,
             serial: 0,
             next,
@@ -332,7 +350,7 @@ impl<T: Transport> Controller<T> {
             .as_ref()
             .is_none_or(|id| {
                 if i.app == App::Verity {
-                    i.method == Method::SelfMonitor
+                    i.current_verity(&self.local.paths)
                 } else {
                     *id == i.id()
                 }
@@ -363,7 +381,7 @@ impl<T: Transport> Controller<T> {
                     .is_some_and(|first| entries.iter().all(|i| i.image.as_ref()
                         .is_some_and(|img|img.target.sha256==first.target.sha256)));
                 let copies: Vec<_> = entries.iter().enumerate().map(|(index,i)| {
-                    let running = i.method == Method::SelfMonitor || self.activity.is_running(i);
+                    let running = i.current_verity(&self.local.paths) || self.activity.is_running(i);
                     json!({
                         "id":i.id(), "copy":index+1, "location":i.path, "local":i.local_version(),
                         "method":i.method.label(), "gear":i.method==Method::GearLever,
@@ -418,7 +436,7 @@ impl<T: Transport> Controller<T> {
                 r.reason="Scheduled checks, reminders and routine updates are paused. Check now refreshes releases once. Resume from Settings.".into();
                 return r;
             }
-            if !r.plans.is_empty() && self.activity.active(i,&self.instances).is_some() {
+            if i.app != App::Verity && !r.plans.is_empty() && self.activity.active(i,&self.instances).is_some() {
                 r.plans.clear();
                 r.reason=format!("Close {} before updating. Verity will enable review when it exits.",i.app.name());
                 return r;
@@ -431,6 +449,15 @@ impl<T: Transport> Controller<T> {
                 && [p.launcher(i.app),p.icon(i.app),p.managed(i.app)].iter().any(|path|path.symlink_metadata().is_ok()) {
                 r.plans.clear();
                 r.reason="A destination, launcher or icon already exists. Review the local files.".into();
+            }
+            if i.app == App::Verity {
+                if let Some(plan) = r.plans.first()
+                    && let Err(e) = install::restart::check_record(p, plan)
+                {
+                    r.reason = e.to_string();
+                    r.plans.clear();
+                }
+                return r;
             }
             let mut blocked=None;
             r.plans.retain(|plan|match linux::check_updater(&plan.destination,&plan.image) {
@@ -527,7 +554,7 @@ impl<T: Transport> Controller<T> {
                 "notes":release.map(|v|&v.body),"checked":record.map(|v|v.checked),"signed":verified,"assets":assets,
                 "verification":snapshot.and_then(|s|s.blocked.as_deref()),"key":r.notification_key
             });
-            item["selfMonitor"] = json!(i.method == Method::SelfMonitor);
+            item["selfMonitor"] = json!(i.current_verity(&self.local.paths));
             // A held version, an offline check and an app not yet installed
             // are routine states. Only flag an actionable comparison problem.
             item["reviewVersion"] = json!(
@@ -770,6 +797,20 @@ impl<T: Transport> Controller<T> {
                             show_error(emit, "Could not save verified build identity.");
                         }
                     }
+                    if app == App::Verity
+                        && self.local.paths.portable.is_some()
+                        && app
+                            .parse_tag(&s.release.tag_name)
+                            .is_ok_and(|b| b.version.to_string() != VERSION)
+                        && !self
+                            .index
+                            .values()
+                            .any(|i| i.app == app && i.build.version.to_string() == VERSION)
+                        && let Ok(proof) = self.github.running_proof()
+                    {
+                        let _ = trust::add_proof(&mut self.index, &proof, app);
+                        let _ = self.local.remember(app, proof);
+                    }
                 }
                 Err(e) => {
                     let msg = e.to_string();
@@ -963,6 +1004,12 @@ impl<T: Transport> Controller<T> {
                 && (plans.iter().all(|p| !p.selected()) || (!batch && plans.len() == 1)),
             "A version change requires separate approval."
         );
+        ensure!(
+            !plans[..plans.len() - 1]
+                .iter()
+                .any(|p| p.app() == App::Verity),
+            "Verity can only restart once, at the end of an update."
+        );
         self.serial += 1;
         let choices = plans
             .iter()
@@ -991,9 +1038,14 @@ impl<T: Transport> Controller<T> {
         token: u64,
         edition: &str,
         switch: Option<&str>,
+        restart: bool,
     ) -> Result<(Vec<Plan>, ApprovedPolicies)> {
         let r = self.review.as_ref().context("Review expired")?;
         ensure!(r.token == token, "Review expired");
+        ensure!(
+            r.plans.iter().any(|p| p.app() == App::Verity) == restart,
+            "Updating Verity requires explicit restart approval."
+        );
         for app in r.choices.keys() {
             require_approval(&self.local, &r.choices, *app)?;
         }
@@ -1029,11 +1081,12 @@ impl<T: Transport> Controller<T> {
         token: u64,
         edition: &str,
         switch: Option<&str>,
-        proceed: bool,
+        options: (bool, bool),
         cancel: &AtomicBool,
         emit: Emit<'_>,
     ) {
-        match self.approved(token, edition, switch) {
+        let (proceed, restart) = options;
+        match self.approved(token, edition, switch, restart) {
             Ok((plans, approved)) => self.transact(plans, &approved, proceed, cancel, emit),
             Err(e) => {
                 if self.review.as_ref().is_some_and(|r| r.token == token) {
@@ -1080,7 +1133,28 @@ impl<T: Transport> Controller<T> {
                         );
                     },
                 };
-                tx.execute(p)
+                if p.app() == App::Verity && n + 1 == total {
+                    match tx.prepare_restart(p) {
+                        Ok(handoff) => {
+                            self.save_cache(emit);
+                            self.restart = Some(handoff);
+                            return;
+                        }
+                        Err(e) => {
+                            let mut failed = install::history(p);
+                            failed.outcome = if e.to_string() == "Cancelled" {
+                                "Cancelled"
+                            } else {
+                                "Failed"
+                            }
+                            .into();
+                            failed.message = e.to_string().chars().take(600).collect();
+                            failed
+                        }
+                    }
+                } else {
+                    tx.execute(p)
+                }
             };
             if skip {
                 entry.outcome = "Skipped".into();
@@ -1325,7 +1399,7 @@ impl<T: Transport> Controller<T> {
                                     && i.installed()
                                     && i.id() == id
                                     && self.instances.contains(i)
-                                    && (a != App::Verity || i.method == Method::SelfMonitor)),
+                                    && (a != App::Verity || i.current_verity(&self.local.paths))),
                                 "The selected copy changed. Rescan and compare again."
                             );
                             Some(id)
@@ -1416,7 +1490,7 @@ impl<T: Transport> Controller<T> {
             Action::RemovePrevious { token } => self.finish_removal(token, emit),
             Action::Pick { id, prior, digest } => self.pick(&id, &prior, &digest, emit)?,
             Action::Switch { token, digest } => {
-                self.finish_review(token, "", Some(&digest), false, cancel, emit)
+                self.finish_review(token, "", Some(&digest), (false, false), cancel, emit)
             }
             Action::Dismiss { token } => {
                 if self.removal.as_ref().is_some_and(|(n, _)| *n == token) {
@@ -1430,7 +1504,8 @@ impl<T: Transport> Controller<T> {
                 token,
                 edition,
                 proceed,
-            } => self.finish_review(token, &edition, None, proceed, cancel, emit),
+                restart,
+            } => self.finish_review(token, &edition, None, (proceed, restart), cancel, emit),
             Action::Activity => {
                 if self.activity.refresh(&self.instances) {
                     emit(self.model(false));
@@ -1535,12 +1610,32 @@ pub fn run(
     emit: Emit<'_>,
     stop: Arc<AtomicBool>,
     cancel: Arc<AtomicBool>,
-) {
+) -> Option<install::restart::Restart> {
+    let restart = install::restart::arrival(&paths);
     let mut c = Controller::new(paths, Https::default());
+    if matches!(restart, Ok(Some(_))) {
+        for app in APPS {
+            if c.local.scheduled(app) {
+                c.due.insert(app, schedule(c.local.interval(app), now()));
+            }
+        }
+        c.reschedule();
+    }
     emit(c.model(false));
+    match restart {
+        Ok(Some(text)) => emit(json!({"kind":"message","text":text})),
+        Err(e) => show_error(emit, format!("Restart verification needs attention. {e}")),
+        Ok(None) if install::restart::restored(&c.local.paths, &c.local.history) => show_error(
+            emit,
+            format!(
+                "The update could not finish. Verity {VERSION} reopened. See History for details."
+            ),
+        ),
+        Ok(None) => {}
+    }
     let mut observed = now();
     loop {
-        if stop.load(Ordering::Acquire) {
+        if stop.load(Ordering::Acquire) || c.restart.is_some() {
             break;
         }
         let at = now();
@@ -1580,12 +1675,38 @@ pub fn run(
             }
         }
     }
+    c.restart
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::github::mocks::Mock;
+    #[test]
+    fn a_restart_requires_exact_single_use_consent_even_in_a_batch() {
+        let home = tempfile::tempdir().unwrap();
+        let mut c = Controller::new(Paths::sandbox(home.path()), Mock::default());
+        let p = crate::plan::verified_pair();
+        assert!(
+            c.present(vec![p.clone(), p.clone()], true, vec![], &|_| {})
+                .is_err()
+        );
+        for batch in [false, true] {
+            c.present(vec![p.clone()], batch, vec![], &|_| {}).unwrap();
+            let id = c.serial;
+            assert!(c.approved(id, "x86_64", None, false).is_err());
+            assert!(c.approved(id + 1, "x86_64", None, true).is_err());
+            assert!(
+                c.approved(id, "x86_64", Some(&p.image.target.sha256), true)
+                    .is_err()
+            );
+            assert_eq!(
+                c.approved(id, "x86_64", None, true).unwrap().0,
+                vec![p.clone()]
+            );
+            assert!(c.approved(id, "x86_64", None, true).is_err());
+        }
+    }
     #[test]
     fn paused_checks_survive_restart_and_resume_independently() {
         let home = tempfile::tempdir().unwrap();
@@ -1879,7 +2000,7 @@ mod tests {
         c.change("interval", json!(0), None, &|_| {}).unwrap();
         assert_eq!(c.next, u64::MAX);
         assert!(c.change("interval", json!(1), None, &|_| {}).is_err());
-        assert!(c.approved(999, "x86_64", None).is_err());
+        assert!(c.approved(999, "x86_64", None, false).is_err());
         c.change("previews", json!(true), Some(App::Vocum), &|_| {})
             .unwrap();
         assert!(state::Settings::read(&p).unwrap().apps[&App::Vocum].previews);

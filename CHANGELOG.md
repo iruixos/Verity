@@ -1,3 +1,13 @@
+# Verity 0.1.2
+
+29 December 2026 · Linux x86-64
+
+- Choose **Update and restart** on a verified standalone or supported Gear Lever AppImage. Only the running copy can update itself. Native packages stay with their package managers.
+- **Update all and restart** processes companion apps first. Verity rechecks the signed release, installation, settings and available space, then tests startup before closing.
+- After the old process exits, a temporary helper saves a verified backup and reopens the application manager. A successful result requires confirmation from the new desktop process. History records the version change and backup path.
+- If the new version exits during startup, Verity attempts to restore and reopen the previous build once. An interrupted transaction is checked again on manual launch. A failed startup blocks automatic retry of those bytes.
+- Earlier versions require a one-time manual upgrade to 0.1.2.
+
 # Verity 0.1.1
 
 29 December 2026 · Linux x86-64
