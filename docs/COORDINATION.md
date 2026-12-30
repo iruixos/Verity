@@ -2,13 +2,13 @@
 
 ## Set up a link
 
-Choose **Settings**, find the app and select **Link update settings**. Review the proposed schedule and release channel first. Linking is optional. The first cooperating AppImages are LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 and DiskLens 1.1.1. Link each app separately. Keep Verity running while links are active, or enable startup at login.
+Open **Settings → Release channels and installations**, expand the app and select **Link settings**. Review the proposed schedule and release channel first. Linking is optional. The first cooperating AppImages are LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 and DiskLens 1.1.1. Link each app separately. Keep Verity running while links are active, or enable startup at login.
 
 ![Shared update controls in the native settings window](images/linked-settings.png)
 
 - Verity seeds the shared schedule and channel from its current settings. A local interval outside the shared choices becomes six hours. The confirmation shows the proposed schedule. Manual stays manual. Inspect the confirmation before accepting.
 - Change the channel or shared schedule in Verity, **LinkWatch → Preferences → Updates**, **Vocum → Settings → Updates**, or the update controls reached from the DiskLens version footer. Apply or save the app's settings. Shared changes are watched while the apps are running and read again before a change to an executable.
-- Verity takes over automatic checks for linked apps. A linked app stops its own automatic checks. Manual choices remain available. **Quit Verity** suspends Verity's monitoring. **Unlink** in Verity before uninstalling it or when you want the app to handle its own schedule again.
+- Verity takes over automatic checks for linked apps. A linked app stops its own automatic checks. Manual choices remain available. **Quit Verity** suspends Verity's monitoring. **Unlink settings** in Verity before uninstalling it or when you want the app to handle its own schedule again.
 - A timed pause skips routine checks and reminders for one app or the whole suite. Durations are 6 hours, 12 hours, one day, one week, two weeks or one month. The month calculation uses the same UTC time in the next calendar month and clamps to its last day. **Until resumed** has no deadline. Resuming a global pause preserves each individual pause, and vice versa. An explicit manual check remains possible.
 - An installation hold applies to that path. It survives restarts and switching versions. Choose **Resume updates** to remove it. A hold doesn't pin other copies of the same app. Snooze (24 hours) and ignoring a specific offer are local Verity reminder choices.
 

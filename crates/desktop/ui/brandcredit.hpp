@@ -13,6 +13,7 @@ class BrandCredit : public QAbstractButton {
 public:
   explicit BrandCredit(QWidget *parent = nullptr);
   void setReducedMotion(bool value);
+  bool reducedMotion() const { return reducedMotion_; }
   QSize sizeHint() const override;
 
 protected:

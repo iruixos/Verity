@@ -1,10 +1,14 @@
 # Linux compatibility
 
-**Qualification date 29 December 2026 · Verity 0.1.0 · x86-64**
+**Qualification date 29 December 2026 · Verity 0.1.1 · x86-64**
 
 “Tested” covers the specific scenario shown in the table. “Partial” means only the listed components were exercised. “Untested” means a proposed route only. A successful package extraction does not establish installation, upgrade or removal on the host. No complete distribution and physical desktop combination has received unrestricted end-to-end certification.
 
-Coverage combines earlier 0.1.0 qualification runs and the release refresh. The latter repeated both Qt builds and focused on Plasma Wayland, independent scaling, X11 and Gear Lever. Older distribution and desktop trials are evidence for the specified components only. No row implies testing every desktop, architecture or package on a distribution.
+For **0.1.1** the repeated checks cover the CachyOS build, an isolated Debian 12 build root, Qt 6.4 and 6.12, virtual KWin Wayland, X11 with and without a tray, linked settings and the reviewed Gear Lever Flatpak. A top-panel Plasma test at 125% used all three running companion apps. A diskless Debian 12 guest ran Verity through real FUSE mounts as a regular user, both with an X11 tray and without one.
+
+The **Vocum Beta 16** regression was checked two ways. KWin Wayland used a Btrfs subvolume with an extracted supervisor running separately from Verity. A second, diskless X11 test used two real FUSE mounts and a fresh Btrfs subvolume. That test used Debian 12 tools with glibc 2.41 from Debian 13 because the portable Vocum build requires glibc 2.39 or later. Both tests restored the original hidden Vocum window. The mixed guest is a focused activation test. It does not establish Vocum compatibility with stock Debian 12 or validate microphone filtering.
+
+The tables below also retain **0.1.0** evidence. In particular, full desktop shells other than KDE, guest package transactions and additional distribution roots are earlier trials. Treat those as historical coverage until repeated with the new build. No row implies testing every desktop, architecture or package on a distribution.
 
 ## Distributions
 

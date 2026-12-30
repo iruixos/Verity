@@ -71,14 +71,10 @@ QVBoxLayout *detailsArea(QBoxLayout *l, const QString &name) {
 }
 // One real, focusable button per compatible build. All text and whitespace
 // belong to the same hit target; selection only opens the review.
-class EditionButton final : public QPushButton {
+class EditionButton final : public LayoutButton {
 public:
   explicit EditionButton(const QJsonObject &c) {
     setObjectName("edition");
-    setCursor(Qt::PointingHandCursor);
-    setAutoDefault(false);
-    setFocusPolicy(Qt::StrongFocus);
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     const auto name = val(c, "name");
     auto size = bytes(c["size"].toInteger());
     auto requirements = val(c, "requirements");
@@ -94,23 +90,6 @@ public:
     content->addWidget(label(requirements, "meta", true));
     for (auto text : findChildren<QLabel *>())
       text->setAttribute(Qt::WA_TransparentForMouseEvents);
-  }
-  QSize sizeHint() const override { return layout()->totalSizeHint(); }
-  QSize minimumSizeHint() const override {
-    return layout()->totalMinimumSize();
-  }
-  bool hasHeightForWidth() const override { return true; }
-  int heightForWidth(int width) const override {
-    return layout()->totalHeightForWidth(width);
-  }
-  void keyPressEvent(QKeyEvent *event) override {
-    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-      if (!event->isAutoRepeat())
-        click();
-      event->accept();
-      return;
-    }
-    QPushButton::keyPressEvent(event);
   }
 };
 

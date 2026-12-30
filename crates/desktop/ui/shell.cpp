@@ -242,6 +242,13 @@ constexpr PauseOption pauses[] = {{"6 hours", "6h"},
                                   {"1 month", "month"},
                                   {"Indefinitely", "indefinite"}};
 } // namespace
+QString Shell::when(qint64 timestamp) const {
+  return localTimestamp(timestamp,
+                        val(state["settings"].toObject(), "time_format"));
+}
+QString Shell::distance(qint64 timestamp) const {
+  return timestamp ? "Checked " + when(timestamp) : "Not checked yet";
+}
 QString Shell::pauseLabel(qint64 until) const {
   if (until == 1)
     return "Paused until resumed";
@@ -279,7 +286,7 @@ QWidget *Shell::pauseControl(const QString &app) {
   return control;
 }
 void Shell::makeTray() {
-  tray.setIcon(QIcon(":/verity-mark.svg"));
+  tray.setIcon(trayIcon(trayBadge));
   tray.setToolTip("Verity · Starting");
   menu.addAction("Open Verity", this, [this] { navigate("Applications"); });
   panelAction =
@@ -344,37 +351,45 @@ void Shell::updateTray() {
   pauseMenu->menuAction()->setVisible(!paused);
   pauseMenu->setEnabled(!busy);
   batchAction->setEnabled(!busy && eligible > 0);
+  batchAction->setVisible(eligible > 0);
   batchAction->setText(QString("Update all (%1)").arg(eligible));
+  QStringList reasons;
+  if (pending > eligible)
+    reasons << QString("%1 %2 review")
+                   .arg(pending - eligible)
+                   .arg(pending - eligible == 1 ? "needs" : "need");
+  if (state["unreadFailures"].toInt())
+    reasons << "Failed actions in History";
+  if (!warningText().isEmpty())
+    reasons << "Review the warning in Verity";
+  if (!state["syncErrors"].toArray().isEmpty())
+    reasons << "Review linked settings";
+  for (auto group : state["copyGroups"].toArray())
+    if (group.toObject()["missing"].toBool())
+      reasons << val(group.toObject(), "app") + " tracked copy missing";
+  for (auto item : state["rows"].toArray())
+    if (item.toObject()["reviewVersion"].toBool())
+      reasons << "Review " + val(item.toObject(), "app") + " version";
+  const auto next = !reasons.isEmpty() ? Badge::Attention
+                    : pending          ? Badge::Updates
+                                       : Badge::Normal;
   auto tip = QString("Verity · %1 update%2 · %3 ready\n%4")
                  .arg(pending)
                  .arg(pending == 1 ? "" : "s")
                  .arg(eligible)
                  .arg(val(state, "status", "Starting…"));
-  tray.setToolTip(tip);
-  if (!pending) {
-    tray.setIcon(QIcon(":/verity-mark.svg"));
-    if (notifier)
-      notifier->update();
-    return;
+  if (!reasons.isEmpty()) {
+    reasons.removeDuplicates();
+    tip += "\n" + reasons.join(" · ");
   }
-  QPixmap p = QIcon(":/verity-mark.svg").pixmap(128, 128);
-  p.setDevicePixelRatio(1.);
-  QPainter a(&p);
-  a.setRenderHint(QPainter::Antialiasing);
-  a.setBrush(QColor("#ff906a"));
-  a.setPen(QPen(QColor("#19191e"), 4));
-  a.drawEllipse(QRectF(68, 68, 57, 57));
-  a.setPen(QColor("#19191e"));
-  QFont font = qApp->font();
-  font.setBold(true);
-  font.setPixelSize(pending >= 10 ? 29 : 40);
-  a.setFont(font);
-  a.drawText(QRect(68, 67, 57, 57), Qt::AlignCenter,
-             pending >= 100 ? "99+" : QString::number(pending));
-  a.end();
-  tray.setIcon(QIcon(p));
+  if (tip != tray.toolTip())
+    tray.setToolTip(tip);
+  if (trayBadge != next) {
+    trayBadge = next;
+    tray.setIcon(trayIcon(next));
+  }
   if (notifier)
-    notifier->update();
+    notifier->update(next == Badge::Attention);
 }
 void Shell::notify(const QString &text) {
   auto bus = QDBusConnection::sessionBus();
@@ -475,6 +490,10 @@ void Shell::handle(const QJsonObject &obj) {
         state.value("loginReview") != obj.value("loginReview"))
       dismissedLogin.clear();
     state = obj;
+    const auto newest = state["historySequence"].toInteger();
+    const auto oldest = newest - state["history"].toArray().size();
+    expandedHistory.removeIf(
+        [=](qint64 id) { return id <= oldest || id > newest; });
     watchActivity();
     watchUpdates();
     paintTheme();

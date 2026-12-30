@@ -18,6 +18,7 @@ parser.add_argument("capture", type=Path)
 parser.add_argument("--fixtures", type=Path, help="optional audited release fixtures")
 parser.add_argument("--installed", action="store_true")
 parser.add_argument("--offline", action="store_true")
+parser.add_argument("--alerts", action="store_true", help="exercise clock, history and tray states")
 parser.add_argument(
     "--layout",
     metavar="WIDTHxHEIGHT",
@@ -39,6 +40,10 @@ parser.add_argument(
     "--launch", type=Path, help="verified LinkWatch portable fixture in an offline X11 build root"
 )
 args = parser.parse_args()
+if args.alerts:
+    assert args.platform == "offscreen" and not (
+        args.layout or args.transaction or args.fixtures or args.launch or args.links
+    )
 if args.layout:
     assert __debug__ and args.fixtures and args.platform == "offscreen"
     assert not (args.transaction or args.links or args.launch)
@@ -83,6 +88,29 @@ with tempfile.TemporaryDirectory(prefix="verity-ui-", dir="/tmp") as tmp:
     env.update(
         HOME=tmp, QT_QPA_PLATFORM=args.platform, VERITY_UI_CAPTURE=str(args.capture.absolute())
     )
+    if args.alerts:
+        env["VERITY_UI_ALERTS"] = "1"
+        state = home / ".local/state/org.iruixos.verity"
+        state.mkdir(parents=True, mode=0o700)
+        entries = []
+        for app, result in [("LinkWatch", "Failed"), ("Vocum", "Updated"), ("DiskLens", "Installed")]:
+            failure = result == "Failed"
+            entries.append(
+                {
+                    "at": 1798502880,
+                    "app": app,
+                    "before": "Not installed" if result == "Installed" else "1.1.0",
+                    "target": "1.1.1",
+                    "method": "AppImage · Verity",
+                    "instance": f"/home/example/Applications/{app}.AppImage",
+                    "observed": None if failure else "1.1.1",
+                    "integrity": "Verification stopped" if failure else "Signature and SHA-256 verified",
+                    "outcome": result,
+                    "message": "Test failure. Original file retained." if failure else "Test entry.",
+                    "needs_review": failure,
+                }
+            )
+        (state / "history.json").write_text(json.dumps({"entries": entries, "recorded": 48}))
     if args.screen:
         display = home / "display.json"
         display.write_text(
@@ -193,8 +221,14 @@ with tempfile.TemporaryDirectory(prefix="verity-ui-", dir="/tmp") as tmp:
         check=True,
         timeout=420 if args.transaction else 90 if args.layout else 50,
     )
+    if args.alerts:
+        saved = json.loads((state / "history.json").read_text())
+        assert saved["recorded"] == 48 and not saved["entries"][0]["needs_review"]
+        assert [e["outcome"] for e in saved["entries"]] == ["Failed", "Updated", "Installed"]
+        print("PASS review persisted without losing history")
     if args.layout:
         saved = json.loads((config / "settings.json").read_text())
+        assert saved["time_format"] == "24-hour" and "reduce_motion" not in saved
         assert (saved["tray_scale"], saved["manager_scale"]) == (125, 150)
         assert len(list(path.glob("*.AppImage"))) == 4
         print("PASS independent scales persisted and installed files preserved")

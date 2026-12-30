@@ -1,11 +1,15 @@
 """Test production binaries with the real KDE watcher, a test host and AT-SPI."""
 
+import hashlib
 import json
 import os
 import re
 import shlex
+import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -17,6 +21,8 @@ from dbus.service import BusName
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, GLib
 
+if not __debug__:
+    raise RuntimeError("Run the isolated Wayland tests with Python assertions enabled")
 assert os.environ["HOME"].startswith("/tmp/verity-kwin-")
 assert os.environ["WAYLAND_DISPLAY"] == "verity-test"
 DBusGMainLoop(set_as_default=True)
@@ -206,19 +212,26 @@ def run_session(binary, log):
             "Open Verity",
             "Open compact panel",
             "Check for updates",
-            "Update all (0)",
             "Settings",
             "History",
             "Quit Verity",
         }
         assert set(acts).issuperset(expected), acts
+        assert not any(action.startswith("Update all") for action in acts)
         assert not prop("ItemIsMenu")
         images = prop("IconPixmap")
         assert images and all(len(data) == 4 * w * h for w, h, data in images)
+        assert {w for w, h, _ in images if w == h} >= {16, 22, 32, 48}
+        assert prop("Status") == "Active" and not prop("AttentionIconPixmap")
         labels = menu.GetLayout(acts["Pause all checks"], 1, ["label"])[1][2]
         assert len(labels) == 7 and all("label" in row[1] for row in labels)
-        assert not menu.GetProperty(acts["Update all (0)"], "enabled")
-        menu.Event(acts["Update all (0)"], "clicked", dbus.String(""), dbus.UInt32(0))
+        # A shell can retain an old menu ID after a check finishes.
+        hidden = next(
+            (i, data) for i, data in menu.GetGroupProperties([], [])
+            if data.get("label") == "Update all (0)"
+        )
+        assert not hidden[1]["visible"] and not hidden[1]["enabled"]
+        menu.Event(hidden[0], "clicked", dbus.String(""), dbus.UInt32(0))
 
         def select(k):
             menu.Event(acts[k], "clicked", dbus.String(""), dbus.UInt32(0))
@@ -429,11 +442,15 @@ def run_session(binary, log):
             assert different != saved
             login.write_bytes(different)
             press(app(), "Review login shortcut")
+            until(lambda: prop("Status") == "NeedsAttention", "login attention")
+            assert prop("AttentionIconPixmap") == prop("IconPixmap") != images
             press(app(), "Cancel")
             assert login.read_bytes() == different
             dismiss = "Dismiss login notice for this session"
             press(app(), dismiss)
             assert not find(app(), dismiss) and login.read_bytes() == different
+            until(lambda: prop("Status") == "Active", "attention cleared")
+            assert prop("IconPixmap") == images and not prop("AttentionIconPixmap")
             press(app(), "Review start at login")
             press(app(), "Confirm login shortcut change")
             until(lambda: login.read_bytes() == saved, "reviewed login target")
@@ -480,7 +497,7 @@ def notification_check(binary):
             }
         )
     )
-    tag = "release-0.1.1"
+    tag = "release-0.1.2"
     fixture = {
         "id": 42,
         "tag_name": tag,
@@ -508,10 +525,18 @@ def notification_check(binary):
             assert len(notifications.received) == 1
             _name, text, actions, hints = notifications.received[0]
             assert (
-                text == "Verity 0.1.1"
+                text == "Verity " + tag.removeprefix("release-")
                 and actions == ["default", "Open Verity"]
                 and hints["desktop-entry"] == "org.iruixos.verity"
             )
+            dest, _, path = next(str(i) for i in items()).partition("/")
+            interface = "org.kde.StatusNotifierItem"
+            item = call(dest, "/" + path, interface)
+            props_now = item.GetAll(interface, dbus_interface=props)
+            assert props_now["Status"] == "NeedsAttention"
+            assert props_now["AttentionIconPixmap"] == props_now["IconPixmap"]
+            assert props_now["AttentionIconPixmap"] and "needs review" in props_now["ToolTip"][3]
+            print("PASS self-monitor review uses a native attention icon", flush=True)
             time.sleep(0.2)
             notifications.ActionInvoked(47, "default")
             app = until(
@@ -539,6 +564,98 @@ def notification_check(binary):
             proc.wait(5)
 
 
-for index, target in enumerate(sys.argv[1:]):
-    run(target, index)
-notification_check(sys.argv[1])
+def vocum_check(binary, source):
+    """The GUI supervisor and a FUSE runtime need not share a process tree."""
+    assert not os.environ.get("DISPLAY")
+    # Use the actual portable Beta 16 and its supervisor. Keep the outer
+    # file on the log filesystem (choose a Btrfs subvolume for regression
+    # testing) and the extracted program under the disposable /tmp.
+    catalog = Path(__file__).resolve().parents[1] / "resources/manifests/Vocum.json"
+    metadata = (json.loads(entry["raw"]) for entry in json.loads(catalog.read_text()))
+    release = next(row for row in metadata if row["tag"] == "beta-1.3.0-16")
+    target = next(row for row in release["targets"] if row["edition"] == "x86_64")
+    cmd = [binary] + (["--appimage-extract-and-run"] if binary.endswith(".AppImage") else [])
+    config = Path(os.environ["XDG_CONFIG_HOME"], "Vocum")
+    config.mkdir(exist_ok=True)
+    (config / "VocumBeta.conf").write_text("[General]\nminimiseToTray=true\n")
+    with (
+        tempfile.TemporaryDirectory(dir=Path.cwd()) as work,
+        tempfile.TemporaryDirectory() as extracted,
+        open("vocum.log", "w") as log,
+    ):
+        env = dict(os.environ, XDG_DATA_HOME=work, QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1")
+        image = Path(work, "org.iruixos.verity/apps/vocum/Vocum.AppImage")
+        image.parent.mkdir(parents=True)
+        shutil.copyfile(source, image)
+        with image.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != target["sha256"]:
+                raise RuntimeError("Expected the catalogued portable Vocum Beta 16")
+        image.chmod(0o700)
+        subprocess.run([image, "--appimage-extract"], cwd=extracted, check=True, stdout=log)
+        appdir = Path(extracted, ".mount_Vocum.test")
+        Path(extracted, "squashfs-root").rename(appdir)
+        peer = subprocess.Popen(
+            [appdir / "AppRun"], env=dict(env, APPDIR=str(appdir), APPIMAGE=str(image)),
+            stdout=log, stderr=log,
+        )
+        client = None
+        try:
+            service = "com.iruixos.VocumBeta"
+            until(lambda: bus.name_has_owner(service), "Vocum session")
+            dbus_api = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus")
+            pid = int(dbus_api.GetConnectionUnixProcessID(service))
+            assert Path(f"/proc/{pid}/exe").samefile(appdir / "usr/bin/vocum")
+            until(lambda: foreground_pid() == pid, "Vocum was shown")
+            script = Path.cwd() / "close-peer.js"
+            script.write_text(
+                "for (const w of workspace.windowList()) "
+                f"if (w.pid === {pid} && w.normalWindow) w.closeWindow();"
+            )
+            scripting = call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting")
+            script_id = scripting.loadScript(str(script))
+            call("org.kde.KWin", f"/Scripting/Script{script_id}", "org.kde.kwin.Script").run()
+            until(lambda: f"VERITY_TEST_REMOVED {pid}" in Path("kwin.log").read_text(), "hidden to tray")
+            assert peer.poll() is None
+            client = subprocess.Popen([*cmd, "--compact"], env=env, stdout=log, stderr=log)
+
+            def control(verb):
+                for app in children(desktop):
+                    if app and app.get_name().lower() == "verity":
+                        for window in children(app):
+                            if window and find(window, "Open application manager"):
+                                button = find(window, verb + " Vocum · AppImage · Verity", action=True)
+                                if button:
+                                    return button
+
+            show = until(lambda: control("Show"), "Show Vocum in compact panel")
+            start = len(Path("kwin.log").read_text())
+            assert show.do_action(0)
+            until(lambda: f"VERITY_TEST_FOREGROUND {pid}" in Path("kwin.log").read_text()[start:],
+                  "original Vocum window reactivated")
+            assert int(dbus_api.GetConnectionUnixProcessID(service)) == pid
+            with os.fdopen(os.pidfd_open(pid), "rb", buffering=0) as handle:
+                if not Path(f"/proc/{pid}/exe").samefile(appdir / "usr/bin/vocum"):
+                    raise RuntimeError("Vocum test process identity changed")
+                signal.pidfd_send_signal(handle.fileno(), signal.SIGTERM)
+            until(lambda: not bus.name_has_owner(service), "Vocum exited")
+            if not control("Launch"):
+                subprocess.run([*cmd, "--compact"], env=env, check=True, timeout=8)
+            launch = until(lambda: control("Launch"), "Launch restored")
+            app = launch.get_application()
+            press(app, "Quit Verity")
+            press(app, "Quit")
+            assert client.wait(timeout=8) == 0
+            print("PASS external Vocum Beta 16 hidden to tray, Show focused same PID, exit detected")
+        finally:
+            for process in (client, peer):
+                if process and process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=5)
+
+
+if peer_path := os.getenv("VERITY_TEST_VOCUM"):
+    vocum_check(sys.argv[1], Path(peer_path).resolve(strict=True))
+else:
+    for index, target in enumerate(sys.argv[1:]):
+        run(target, index)
+    notification_check(sys.argv[1])

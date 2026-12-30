@@ -54,6 +54,20 @@ Rust monitor thread
 - [Linux adapters](../crates/core/src/linux) identify real host capabilities and ownership. The distribution name is informational. The package database decides ownership. Native query commands are read-only. New installations always use explicit per-user destinations. Host subprocesses do not inherit Verity's portable library search path.
 - [Installations](../crates/core/src/install) are driven by regenerated, typed plans. Downloads use trusted release metadata, bounded I/O, explicit cancellation and independent verification. Verity uses a journal, no-clobber file creation and atomic exchange for direct changes. [Gear Lever](GEAR-LEVER.md) retains responsibility for its own writes. [Security](SECURITY.md) describes failure recovery. [Coordination](COORDINATION.md) covers cooperating updaters. The GUI cannot choose executable commands, trust roots or arbitrary asset URLs.
 
+## Tray state and history
+
+The panel, manager and context menu use the controller’s eligible count for **Update all**. A pending release may still need an external manager, a closed app or a separate review. Such releases remain visible in the list.
+
+| Tray appearance | Condition in priority order |
+| --- | --- |
+| Yellow caution sign | Separate review, an unread failure, a visible login or recovery warning, shared settings error, missing tracked copy or unresolved installed version after a fresh check |
+| Orange up arrow | At least one eligible update and no attention condition |
+| Verity mark | No remaining alert or ready update |
+
+Both tray paths use the same composited artwork. On the native StatusNotifierItem path, an alert sets `NeedsAttention` and supplies the caution image as both `IconPixmap` and `AttentionIconPixmap`. This covers hosts that only draw the normal pixmap. Tooltip, image and status changes are published independently. The host can choose its own attention behaviour.
+
+The Rust history store numbers entries in insertion order. The newest sequence survives clearing and truncation, so a delayed click cannot acknowledge a newer failure that arrived in the same second. Opening a failed row records its acknowledgement. A new failure replaces the previous alert for that same application and destination. A successful retry resolves it. A skipped or cancelled operation, an unrelated success or a change on another copy leaves it pending. Pre-0.1.1 entries default to read. These flags affect presentation only.
+
 ## Running applications
 
 [AxiOM’s running-state loop](https://github.com/darkharasho/axiom/blob/e537a756d728d93425a0233ce8645219bfea09d2/electron/ipc-handlers.ts#L1077-L1114) was a useful reference for changing the frequency of checks after a state change. Verity needs to distinguish multiple verified editions and keep a hidden tray inexpensive. It uses the following Linux mechanisms.
@@ -68,6 +82,8 @@ The compositor has the last word on focus. Process visibility, older images, uns
 
 ![Three running companion apps in an isolated Plasma session](images/running.png)
 
+On Btrfs the kernel can report the filesystem device in `/proc/locks` and a subvolume device for the same file in `stat`. An inode number alone is ambiguous. Verity checks the same-user supervisor’s file descriptors, requires the exact target device and inode on the open file, and confirms the complete shared lock in that descriptor’s `fdinfo`. It can then recognise the GUI under that supervisor even when the FUSE process has no children. The existing executable and activation identity checks still apply.
+
 ## Responsive layouts
 
 On the manager and compact panel, one Qt grid determines the column positions for all visible applications. Launch and review actions have independent cells. Name and version share the first text line, while method and channel share the second. Long versions can wrap. The status icon, text and actions are centred vertically. A narrow window switches to the compact row and an icon sidebar. Very small desktops also simplify the summary and split settings actions across lines. At 100% the manager requests a 948 × 676 content area, accounting for larger fonts and the usable screen. Settings and oversized lists can scroll. The panel measures its contents before opening. A shared choice widget uses measured rows to show complete menus within the available display. A history longer than the physical display can still scroll.
@@ -76,7 +92,9 @@ The installer presents each edition as a keyboard-accessible button. Choosing it
 
 On Wayland, the compact panel can be a layer surface. On the portable Qt runtime, a native tooltip for that surface could appear as a separate top-level window and take focus. Verity renders delayed plain-text hints as mouse-transparent labels inside the panel. Hints close when the pointer leaves, the panel hides or the user scrolls.
 
-Settings expands three smaller sidebar links, or a section menu when the window is narrow. The scroll position selects the active heading. A save acknowledgement temporarily shares the subtitle space. Rebuilding the view preserves scroll position and keyboard focus across consecutive state events, scaling and message expiry. Each app group uses its own official icon once.
+Settings expands three smaller sidebar links, or a section menu when the window is narrow. The scroll position and focused section determine the active heading, including when two sections fit at the bottom. A save acknowledgement temporarily shares the subtitle space. Rebuilding the view preserves scroll position, keyboard focus and expanded rows across consecutive state events, scaling and message expiry. Each app group uses its official icon once. The separate release selector remains usable with checks collapsed. History creates selectable detail widgets when expanded.
+
+Time format is a local UI preference. A single Qt formatter uses local time and the desktop locale for the date, with the native short format by default or an explicit 12-hour or 24-hour clock. Stored timestamps, pause deadlines, check intervals and signed metadata are unchanged. Existing settings default to System. Desktop motion hints still apply to the animated credit and section navigation.
 
 The independent tray and manager settings select 100%, 125%, 150%, 175% or 200% in addition to desktop scaling. Text, icons, spacing, hit areas and layout thresholds follow the active window. The UI driver checks the coordinates in both themes and exercises both settings separately.
 

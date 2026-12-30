@@ -669,6 +669,16 @@ pub enum Theme {
     Light,
     Dark,
 }
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TimeFormat {
+    #[default]
+    System,
+    #[serde(rename = "12-hour")]
+    Twelve,
+    #[serde(rename = "24-hour")]
+    TwentyFour,
+}
 /// Additional per-window zoom in logical pixels, on top of desktop scaling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
@@ -706,7 +716,7 @@ pub struct Settings {
     pub theme: Theme,
     pub tray_scale: WindowScale,
     pub manager_scale: WindowScale,
-    pub reduce_motion: bool,
+    pub time_format: TimeFormat,
     pub apps: BTreeMap<App, Preference>,
 }
 impl Default for Settings {
@@ -720,7 +730,7 @@ impl Default for Settings {
             theme: Theme::System,
             tray_scale: WindowScale::default(),
             manager_scale: WindowScale::default(),
-            reduce_motion: false,
+            time_format: TimeFormat::System,
             apps: APPS.map(|app| (app, Preference::default())).into(),
         }
     }
@@ -836,17 +846,51 @@ pub struct HistoryEntry {
     pub integrity: String,
     pub outcome: String,
     pub message: String,
+    /// Older records were already shown in full. Do not raise new alerts for them.
+    #[serde(default)]
+    pub needs_review: bool,
 }
 #[derive(Default, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct History {
     pub entries: Vec<HistoryEntry>,
     pub notified: BTreeMap<App, Vec<String>>,
+    /// Never reuse an entry number when the list is cleared or truncated.
+    recorded: u64,
 }
 impl History {
-    pub fn record(&mut self, entry: HistoryEntry) {
+    pub fn newest(&self) -> u64 {
+        self.recorded.max(self.entries.len() as u64)
+    }
+    pub fn record(&mut self, mut entry: HistoryEntry) {
+        self.recorded = self.newest().saturating_add(1);
+        entry.needs_review = entry.outcome == "Failed";
+        // Only a new result for the very same installation supersedes an
+        // earlier failure. A cancelled or skipped retry resolves nothing.
+        if matches!(
+            entry.outcome.as_str(),
+            "Failed" | "Installed" | "Updated" | "Downgraded" | "Switched" | "Removed"
+        ) {
+            for old in &mut self.entries {
+                if old.app == entry.app && old.instance == entry.instance {
+                    old.needs_review = false;
+                }
+            }
+        }
         self.entries.insert(0, entry);
         self.entries.truncate(200);
+    }
+    pub fn acknowledge_failure(&mut self, id: u64) -> bool {
+        let Some(index) = self.newest().checked_sub(id) else {
+            return false;
+        };
+        self.entries.get_mut(index as usize).is_some_and(|entry| {
+            entry.outcome == "Failed" && std::mem::take(&mut entry.needs_review)
+        })
+    }
+    pub fn clear(&mut self) {
+        self.recorded = self.newest();
+        self.entries.clear();
     }
     pub fn first_notification(&mut self, app: App, target: String) -> bool {
         let list = self.notified.entry(app).or_default();
@@ -959,6 +1003,53 @@ impl Local {
 mod tests {
     use super::*;
     #[test]
+    fn only_unresolved_unread_failures_require_attention() {
+        let mut history = History::default();
+        // Identical timestamps and separate copies must not confuse acknowledgements.
+        let entry = |instance: &str, outcome: &str| HistoryEntry {
+            at: 42,
+            app: App::Vocum,
+            instance: instance.into(),
+            method: "AppImage".into(),
+            before: "1.2.3".into(),
+            target: "1.2.4".into(),
+            observed: None,
+            integrity: String::new(),
+            outcome: outcome.into(),
+            message: String::new(),
+            needs_review: false,
+        };
+        let mut old = serde_json::to_value(entry("legacy", "Failed")).unwrap();
+        old.as_object_mut().unwrap().remove("needs_review");
+        history.entries.push(serde_json::from_value(old).unwrap());
+        assert!(!history.entries[0].needs_review);
+        history.record(entry("a", "Failed"));
+        let first = history.newest();
+        history.record(entry("b", "Failed"));
+        history.record(entry("a", "Skipped"));
+        history.record(entry("a", "Cancelled"));
+        history = serde_json::from_value(serde_json::to_value(history).unwrap()).unwrap();
+        assert!(history.acknowledge_failure(first));
+        assert!(!history.acknowledge_failure(first));
+        assert!(history.entries[2].needs_review);
+        history.record(entry("a", "Updated"));
+        assert!(history.entries[3].needs_review);
+        history.record(entry("b", "Installed"));
+        assert!(!history.entries.iter().any(|e| e.needs_review));
+        history.record(entry("b", "Failed"));
+        let stale = history.newest();
+        history.clear();
+        history.record(entry("b", "Failed"));
+        assert!(!history.acknowledge_failure(stale));
+        assert!(history.entries[0].needs_review);
+        for _ in 0..200 {
+            history.record(entry("a", "Detected"));
+        }
+        assert_eq!(history.entries.len(), 200);
+        assert!(!history.acknowledge_failure(stale + 1));
+        assert!(!history.entries.iter().any(|e| e.needs_review));
+    }
+    #[test]
     fn user_shortcut_never_overwrites_or_removes_unrelated_files() {
         let tmp = tempfile::tempdir().unwrap();
         let mut p = Paths::sandbox(tmp.path());
@@ -991,6 +1082,31 @@ mod tests {
         fs::write(&p.executable, b"changed").unwrap();
         assert!(p.verify_current_image().is_err());
         assert!(p.set_login(true).is_err());
+    }
+    #[test]
+    fn clock_preferences_round_trip_and_preserve_older_settings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::sandbox(tmp.path());
+        create_file(
+            &paths.settings(),
+            br#"{"interval":120,"reduce_motion":true,"theme":"Dark"}"#,
+            0o600,
+        )
+        .unwrap();
+        let mut settings = Settings::read(&paths).unwrap();
+        assert_eq!(settings.time_format, TimeFormat::System);
+        for choice in ["12-hour", "24-hour", "System"] {
+            let old = settings.clone();
+            settings.time_format = serde_json::from_value(serde_json::json!(choice)).unwrap();
+            settings.save(&paths, &old).unwrap();
+            assert_eq!(Settings::read(&paths).unwrap(), settings);
+            let saved = serde_json::to_value(&settings).unwrap();
+            assert_eq!(saved["time_format"], choice);
+            assert_eq!(saved["interval"], 120);
+            assert_eq!(saved["theme"], "Dark");
+            assert!(saved.get("reduce_motion").is_none());
+        }
+        assert!(serde_json::from_str::<TimeFormat>(r#""invalid""#).is_err());
     }
     #[test]
     fn window_scales_are_independent_and_backward_compatible() {

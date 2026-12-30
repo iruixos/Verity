@@ -21,13 +21,15 @@ pub(crate) struct Activity {
     roots: BTreeMap<String, BTreeSet<u32>>,
 }
 
-fn file_id(id: &Identity) -> (u32, u32, u64) {
+type FileId = (u32, u32, u64);
+
+fn file_id(id: &Identity) -> FileId {
     (rustix::fs::major(id.dev), rustix::fs::minor(id.dev), id.ino)
 }
 
 // Our AppImage supervisors hold a shared whole-file flock on the outer
 // image. The GUI itself can run inside a mount or a temporary extraction.
-fn supervisor(line: &str) -> Option<(u32, (u32, u32, u64))> {
+fn supervisor(line: &str) -> Option<(u32, FileId)> {
     let mut fields = line.split_ascii_whitespace().skip(1);
     if fields.next()? != "FLOCK" || fields.next()? != "ADVISORY" || fields.next()? != "READ" {
         return None;
@@ -53,6 +55,31 @@ fn bounded(path: &str, limit: u64) -> Option<String> {
 
 fn owned(pid: u32) -> bool {
     pid > 1 && fs::metadata(format!("/proc/{pid}")).is_ok_and(|m| m.uid() == uid())
+}
+
+// Btrfs can report the superblock device in /proc/locks and a different
+// device in stat() for a subvolume. Inode numbers alone can repeat across
+// subvolumes. Match the lock to its actual descriptor, then use stat() on
+// that descriptor to compare the complete device/inode pair. Never read
+// the descriptor's contents. The FUSE mount process may have no children.
+fn locked_image(pid: u32, lock: FileId, target: FileId) -> bool {
+    if lock.2 != target.2 || !owned(pid) {
+        return false;
+    }
+    let Ok(files) = fs::read_dir(format!("/proc/{pid}/fd")) else {
+        return false;
+    };
+    files.take(128).flatten().any(|fd| {
+        let Some(number) = fd.file_name().to_str().and_then(|f| f.parse::<u32>().ok()) else {
+            return false;
+        };
+        fs::metadata(fd.path()).is_ok_and(|m| m.is_file() && file_id(&Identity::from(&m)) == target)
+            && bounded(&format!("/proc/{pid}/fdinfo/{number}"), 4096).is_some_and(|info| {
+                info.lines().any(|line| {
+                    line.strip_prefix("lock:").and_then(supervisor) == Some((pid, lock))
+                })
+            })
+    })
 }
 
 fn family(pid: u32, depth: u8, out: &mut BTreeSet<u32>) {
@@ -107,10 +134,10 @@ impl Activity {
         if !targets.is_empty() {
             if let Some(locks) = bounded("/proc/locks", 4 * 1024 * 1024) {
                 for (pid, key) in locks.lines().filter_map(supervisor) {
-                    if let Some((id, app)) = targets.get(&key)
-                        && has_image_child(pid, *app)
-                    {
-                        next.entry(id.clone()).or_default().insert(pid);
+                    for (&target, (id, app)) in &targets {
+                        if locked_image(pid, key, target) && has_image_child(pid, *app) {
+                            next.entry(id.clone()).or_default().insert(pid);
+                        }
                     }
                 }
             }
@@ -266,6 +293,26 @@ mod tests {
         ] {
             assert!(supervisor(line).is_none());
         }
+    }
+
+    #[test]
+    fn resolves_supervisor_lock_through_exact_descriptor() {
+        let image = tempfile::tempfile().unwrap();
+        let pid = std::process::id();
+        let id = file_id(&Identity::from(&image.metadata().unwrap()));
+        image.try_lock_shared().unwrap();
+        let lock = fs::read_to_string("/proc/locks")
+            .unwrap()
+            .lines()
+            .filter_map(supervisor)
+            .find_map(|(owner, key)| (pid == owner && key.2 == id.2).then_some(key))
+            .expect("shared image lock");
+        assert!(locked_image(pid, lock, id));
+        // An identical inode on another subvolume must not be enough.
+        assert!(!locked_image(pid, lock, (id.0, id.1 ^ 1, id.2)));
+        assert!(!locked_image(pid, (lock.0, lock.1 ^ 1, lock.2), id));
+        image.unlock().unwrap();
+        assert!(!locked_image(pid, lock, id));
     }
 
     #[test]

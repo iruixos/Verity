@@ -1,3 +1,15 @@
+# Verity 0.1.1
+
+29 December 2026 · Linux x86-64
+
+- **Show** can bring back a hidden Vocum window when the AppImage supervisor and the mounted runtime are separate processes on Btrfs. The fix checks the file behind the lock and the application process before requesting focus.
+- A tray up arrow indicates ready updates. A yellow caution sign takes priority for items that need attention, including failed installations and updates that need separate review. Open a failed entry in History to acknowledge it.
+- **Update all** appears only when Verity can offer at least one update. The compact panel highlights **Open application manager** with Verity’s magenta-to-orange gradient.
+- Silver, orange and green cards distinguish installed apps, updates and current apps. Each card keeps its label, icon and count.
+- Expand individual History rows for verification, file paths and messages. Expand an app in Settings for its checks and installation options. Release channels remain available while collapsed.
+- Choose **System**, **12-hour** or **24-hour** under **Settings → General → Time format**. The default follows the desktop locale.
+- Verity follows desktop motion preferences automatically. The separate Reduce motion switch has been removed.
+
 # Verity 0.1.0
 
 Initial Linux release for x86-64.

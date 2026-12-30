@@ -1,4 +1,5 @@
 // This translation unit is absent from production builds.
+#include "brandcredit.hpp"
 #include "shell.h"
 #include <QAbstractItemView>
 #include <QAccessible>
@@ -10,6 +11,7 @@
 #include <QHelpEvent>
 #include <QJsonDocument>
 #include <QMap>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QSaveFile>
@@ -18,6 +20,7 @@
 #include <QTest>
 #include <QTextEdit>
 #include <sys/file.h>
+#include <tuple>
 
 namespace {
 void require(bool ok, const QString &what) {
@@ -443,8 +446,41 @@ static void exerciseLayout(Shell *s, const QString &theme) {
   s->state["current"] = 2;
   s->state["pending"] = 2;
   s->state["status"] = "Test profile";
+  s->state["unqueried"] = false;
+  s->state["failed"] = 0;
+  s->state["stale"] = false;
+  s->state["last"] = QDateTime::currentSecsSinceEpoch();
   s->refreshViews();
   capture(s->manager, theme + "-mixed");
+  auto current = mixed;
+  for (int i = 0; i < current.size(); ++i) {
+    auto row = current[i].toObject();
+    const auto app = ui::val(row, "app");
+    const auto version = app == "LinkWatch"  ? QString("1.1.2")
+                         : app == "DiskLens" ? QString("1.1.1")
+                         : app == "Vocum"    ? QString("1.3.0-beta.16")
+                                             : ui::val(saved, "version");
+    row["method"] = "AppImage · Verity";
+    row["local"] = row["latest"] = version;
+    row["pending"] = row["canUpdate"] = false;
+    row["current"] = true;
+    row["channel"] = app == "Vocum" ? "Pre-release" : "Stable";
+    row["status"] = "Up to date";
+    row["running"] = row["show"] = app == "LinkWatch" || app == "Vocum";
+    current[i] = row;
+  }
+  s->state["rows"] = current;
+  s->state["eligible"] = s->state["pending"] = 0;
+  s->state["current"] = current.size();
+  s->refreshViews();
+  capture(s->manager, theme + "-current");
+  s->activate("compact");
+  capture(s->compact, theme + "-current-panel");
+  require(!find(s->compact, "batch") && !find(s->manager, "batch"),
+          "up-to-date views omit batch actions");
+  s->navigate("Applications");
+  s->state["eligible"] = 1;
+  s->state["current"] = 2;
   for (int i = 0; i < mixed.size(); i++) {
     auto row = mixed[i].toObject();
     if (row["app"].toString() == "Vocum") {
@@ -497,6 +533,32 @@ static void exerciseChoices(Shell *s) {
       if (view->isVisible() && view->widget()->isAncestorOf(child))
         view->ensureWidgetVisible(child, 40, 85);
   };
+  require(!find(s->manager, "Link LinkWatch update settings") &&
+              field("LinkWatch release channel"),
+          "collapsed checks keep the release selector available");
+  auto checks = find(s->manager, "checks-LinkWatch");
+  require(checks && !checks->isChecked() &&
+              checks->accessibleDescription().startsWith("Collapsed."),
+          "checks start collapsed");
+  scrollTo(checks);
+  QTest::mouseClick(checks, Qt::LeftButton);
+  QTest::qWait(90);
+  require(checks->isChecked() &&
+              find(s->manager, "Link LinkWatch update settings"),
+          "click expands checks");
+  QTest::keyClick(checks, Qt::Key_Return);
+  require(!checks->isChecked() &&
+              !find(s->manager, "Link LinkWatch update settings"),
+          "Return collapses checks");
+  click(s->manager, "checks-LinkWatch");
+  click(s->manager, "checks-Vocum");
+  s->refreshViews();
+  QTest::qWait(90);
+  require(find(s->manager, "Link Vocum update settings") &&
+              find(s->manager, "Link LinkWatch update settings"),
+          "expanded checks survive refresh independently");
+  click(s->manager, "checks-Vocum");
+  capture(s->manager, "check-options");
   click(s->manager, "Link LinkWatch update settings");
   require(s->popup, "link confirmation");
   capture(s->popup, "link-confirmation");
@@ -747,7 +809,13 @@ static void exerciseWindows(Shell *s) {
   section(0);
   require(scroller()->verticalScrollBar()->value() == 0, "back to General");
   qInfo() << "PASS Settings navigation and one official icon per app";
-  const auto motion = [&] { return find(s->manager, "Reduce motion"); };
+  require(!find(s->manager, "Reduce motion"), "use desktop motion preference");
+  const auto clock = [&]() -> QComboBox * {
+    for (auto combo : s->manager->findChildren<QComboBox *>())
+      if (combo->isVisible() && combo->accessibleName() == "Time format")
+        return combo;
+    return nullptr;
+  };
   const auto feedback = [&] {
     for (auto label : s->manager->findChildren<QLabel *>())
       if (label->property("key") == "settings-feedback" && label->isVisible() &&
@@ -755,26 +823,28 @@ static void exerciseWindows(Shell *s) {
         return true;
     return false;
   };
-  require(motion() && scroller(), "motion setting");
-  motion()->setFocus();
+  require(clock() && scroller() && clock()->count() == 3 &&
+              clock()->currentText() == "System",
+          "clock setting");
+  clock()->setFocus();
   auto bar = scroller()->verticalScrollBar();
-  bar->setValue(motion()->mapTo(scroller()->widget(), QPoint()).y() - 111);
+  bar->setValue(clock()->mapTo(scroller()->widget(), QPoint()).y() - 111);
   const int pos = bar->value();
   const auto viewportY = [&] {
-    return motion()->mapTo(scroller()->viewport(), QPoint()).y();
+    return clock()->mapTo(scroller()->viewport(), QPoint()).y();
   };
   const int y = viewportY();
   auto checkPosition = [&] {
     require(pos == scroller()->verticalScrollBar()->value() && y == viewportY(),
             "settings save moved viewport");
-    require(s->manager->focusWidget() == motion(),
+    require(s->manager->focusWidget() == clock(),
             "settings control lost focus");
   };
-  require(pos > 0 && y >= 0, "test starts partway down Settings");
-  QTest::keyClick(motion(), Qt::Key_Space);
+  require((pos > 0 || !bar->maximum()) && y >= 0, "time format is visible");
+  QTest::keyClick(clock(), Qt::Key_Down);
   waitFor(
       [&] {
-        return s->state["settings"].toObject()["reduce_motion"].toBool() &&
+        return s->state["settings"].toObject()["time_format"] == "12-hour" &&
                feedback();
       },
       "save receipt");
@@ -786,10 +856,14 @@ static void exerciseWindows(Shell *s) {
   checkPosition();
   waitFor([&] { return !feedback(); }, "receipt expired");
   checkPosition();
-  QTest::mouseClick(motion(), Qt::LeftButton);
+  clock()->showPopup();
+  QTest::qWait(50);
+  auto choices = clock()->view();
+  const auto target = choices->visualRect(clock()->model()->index(2, 0));
+  QTest::mouseClick(choices->viewport(), Qt::LeftButton, {}, target.center());
   waitFor(
       [&] {
-        return !s->state["settings"].toObject()["reduce_motion"].toBool() &&
+        return s->state["settings"].toObject()["time_format"] == "24-hour" &&
                feedback();
       },
       "mouse setting");
@@ -897,6 +971,144 @@ static void exerciseWindows(Shell *s) {
   qInfo() << "PASS duplicate tracking, dropdowns, layout and all scales";
 }
 
+static void exerciseAlerts(Shell *s) {
+  require(qApp->platformName() == "offscreen" &&
+              QDir::homePath().startsWith("/tmp/verity-ui-"),
+          "isolated alert test");
+  const QLocale original;
+  QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+  for (const auto &[hour, twelve, twentyFour] :
+       QList<std::tuple<int, QString, QString>>{{0, "12:07 AM", "00:07"},
+                                                {12, "12:07 PM", "12:07"},
+                                                {23, "11:07 PM", "23:07"}}) {
+    const auto local = QDateTime(QDate(2026, 12, 29), QTime(hour, 7));
+    const auto t = local.toSecsSinceEpoch();
+    require(ui::localTimestamp(t, "12-hour").endsWith(twelve) &&
+                ui::localTimestamp(t, "24-hour").endsWith(twentyFour) &&
+                ui::localTimestamp(t, "System") ==
+                    QLocale().toString(local, QLocale::ShortFormat) &&
+                ui::localTimestamp(0, "24-hour") == "Never",
+            "local clock format");
+  }
+  QLocale::setDefault(original);
+  auto icon = [s] {
+    return s->tray.icon().pixmap(QSize(22, 22), 1.0).toImage();
+  };
+  const auto warning = icon();
+  require(!find(s->compact, "batch") &&
+              s->state["unreadFailures"].toInt() == 1 &&
+              s->tray.toolTip().contains("History"),
+          "failure indicator with no updates");
+  capture(s->compact, "panel-warning");
+  click(s->compact, "1 failed action · View history");
+  auto failure = [s] { return find(s->manager, "history-48"); };
+  auto details = [s] {
+    for (auto text : s->manager->findChildren<QLabel *>())
+      if (text->isVisible() && text->text().startsWith("Test failure."))
+        return true;
+    return false;
+  };
+  require(s->page == "History" && failure() && failure()->hasFocus() &&
+              !failure()->isChecked() && !details(),
+          "history initially collapsed");
+  capture(s->manager, "history-closed");
+  // Exercise the actual visible and accessible dates in the current
+  // locale, including an unchanged alert while preferences refresh.
+  const auto initial = s->state;
+  const auto recorded = QDateTime::fromSecsSinceEpoch(
+      initial["history"].toArray().first().toObject()["at"].toInteger());
+  for (const auto &choice : QStringList{"12-hour", "24-hour"}) {
+    auto changed = initial;
+    auto prefs = initial["settings"].toObject();
+    prefs["time_format"] = choice;
+    changed["settings"] = prefs;
+    s->handle(changed);
+    const auto expected =
+        original.toString(recorded.date(), QLocale::ShortFormat) + " " +
+        original.toString(recorded.time(),
+                          choice == "12-hour" ? "h:mm AP" : "HH:mm");
+    waitFor(
+        [&] {
+          auto row = failure();
+          if (!row || !row->accessibleName().endsWith(expected))
+            return false;
+          for (auto label : row->findChildren<QLabel *>())
+            if (label->isVisible() && label->text() == expected)
+              return true;
+          return false;
+        },
+        "localized clock in history");
+    require(!failure()->isChecked() && icon() == warning,
+            "changing clock leaves history and alert intact");
+    capture(s->manager, "history-" + choice);
+  }
+  s->handle(initial);
+  waitFor([&] { return failure() && !failure()->isChecked(); },
+          "restore desktop clock");
+  click(s->manager, "history-47");
+  require(icon() == warning && find(s->manager, "history-47")->isChecked(),
+          "reading another entry does not dismiss a failure");
+  QTest::mouseClick(failure(), Qt::LeftButton);
+  waitFor([&] { return !s->state["unreadFailures"].toInt() && details(); },
+          "read failure and reveal details");
+  const auto normal = icon();
+  require(normal != warning && failure()->isChecked() &&
+              find(s->manager, "history-47")->isChecked(),
+          "independent history reflow");
+  capture(s->manager, "history-open");
+  QTest::keyClick(failure(), Qt::Key_Return);
+  require(!details() && !failure()->isChecked(), "collapse history again");
+  s->navigate("Applications");
+  const auto originalState = s->state;
+  require(!find(s->manager, "batch"), "no empty manager batch action");
+  auto state = originalState;
+  state["pending"] = 1;
+  state["eligible"] = 1;
+  s->handle(state);
+  QTest::qWait(40);
+  const auto update = icon();
+  require(update != normal && update != warning && find(s->manager, "batch"),
+          "ready update badge and manager action");
+  state["pending"] = 2;
+  s->handle(state);
+  require(icon() == warning && find(s->manager, "batch"),
+          "review takes precedence");
+  state["eligible"] = 0;
+  s->handle(state);
+  require(icon() == warning && !find(s->manager, "batch"),
+          "review-only hides batch");
+  s->handle(originalState);
+  require(normal == icon(), "normal icon restored");
+  QPixmap sample(324, 210);
+  sample.fill(QColor("#19191e"));
+  QPainter painter(&sample);
+  painter.fillRect(0, 105, 324, 105, QColor("#f6f6f8"));
+  for (int y : {0, 105}) {
+    int x = 0;
+    for (auto badge :
+         {ui::Badge::Normal, ui::Badge::Updates, ui::Badge::Attention}) {
+      const auto tray = ui::trayIcon(badge);
+      tray.paint(&painter, QRect(x + 22, y + 4, 64, 64));
+      int offset = 8;
+      for (int size : {16, 22, 32}) {
+        auto pix = tray.pixmap(QSize(size, size), 1.0);
+        require(pix.size() == QSize(size, size), "native tray pixmap size");
+        painter.drawPixmap(x + offset, y + 84 - size / 2, pix);
+        offset += size + 10;
+      }
+      x += 108;
+    }
+  }
+  painter.end();
+  require(sample.save(QDir(qEnvironmentVariable("VERITY_UI_CAPTURE"))
+                          .filePath("tray-icons.png")),
+          "tray samples");
+  s->requestQuit();
+  click(s->popup, "Quit");
+  qInfo() << "PASS tray indicators, failure review, collapsed history, batch "
+             "visibility and clock";
+}
+
 void runDriver(Shell *s) {
   using ui::val;
   waitFor([&] { return s->state.contains("kind"); }, "initial inventory");
@@ -904,6 +1116,8 @@ void runDriver(Shell *s) {
   require(exposed(), "compact launch");
   require(s->state.value("rows").toArray().size() >= 4, "catalog");
   require(!qApp->windowIcon().pixmap(48, 48).isNull(), "Verity icon");
+  if (qEnvironmentVariableIsSet("VERITY_UI_ALERTS"))
+    return exerciseAlerts(s);
   if (qEnvironmentVariableIsSet("VERITY_UI_LAYOUT"))
     return exerciseWindows(s);
   capture(s->compact, "panel");
@@ -911,12 +1125,10 @@ void runDriver(Shell *s) {
     require(QDir::homePath().startsWith("/tmp/verity-portal-"),
             "private portal test home");
     auto reduced = [s] {
-      for (auto l : s->manager->findChildren<QLabel *>())
-        if (l->isVisible() && l->text().contains("Your desktop requests"))
-          return true;
-      return false;
+      auto link = dynamic_cast<ui::BrandCredit *>(find(s->manager, "website"));
+      return link && link->reducedMotion();
     };
-    s->navigate("Settings");
+    s->navigate("About");
     waitFor([&] { return ui::isDark() && reduced(); },
             "portal dark and reduced");
     qInfo() << "PORTAL initial";

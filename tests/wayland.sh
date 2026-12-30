@@ -45,6 +45,9 @@ fi
 kscreen-doctor -o >screens.log
 # Query KWin's actual frame bounds. Qt cannot report global Wayland positions.
 cat >geometry.js <<'JS'
+workspace.windowRemoved.connect(function(w) {
+    print("VERITY_TEST_REMOVED", w.pid);
+});
 workspace.windowAdded.connect(function(w) {
     function activated() {
         if (w.active) print("VERITY_TEST_FOREGROUND", w.pid);

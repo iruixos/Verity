@@ -18,6 +18,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSet>
 #include <QStackedLayout>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -34,6 +35,8 @@ struct Colors {
       warn, danger, tint, highlight;
 };
 const Colors &colors();
+inline constexpr auto managerInk = "#21131f";
+QString updateOrange();
 bool isDark();
 qreal textScale();
 // Values used by the widget factories on the GUI thread. Dialogs use
@@ -56,13 +59,30 @@ QWidget *selectable(const QString &text, const QString &role);
 QLabel *appHeading(const QString &name, const QString &role = "h");
 QLabel *symbol(const QString &name, int size, const QString &color);
 QIcon glyph(const QString &name, const QString &color);
+enum class Badge { Normal, Updates, Attention };
+QIcon trayIcon(Badge badge);
+// Multi-line controls that wrap their contents at the available width.
+class LayoutButton : public QPushButton {
+public:
+  LayoutButton();
+  QSize sizeHint() const override { return layout()->totalSizeHint(); }
+  QSize minimumSizeHint() const override {
+    return layout()->totalMinimumSize();
+  }
+  bool hasHeightForWidth() const override { return true; }
+  int heightForWidth(int width) const override {
+    return layout()->totalHeightForWidth(width);
+  }
+
+protected:
+  void keyPressEvent(QKeyEvent *) override;
+};
 QPushButton *button(const QString &text, const QString &icon,
                     const QString &style, const QString &description,
                     const Callback &clicked);
 void replace(QWidget *container, QWidget *child);
 void stamp(QWidget *w, const QString &role);
-QString when(qint64 timestamp);
-QString distance(qint64 timestamp);
+QString localTimestamp(qint64 timestamp, const QString &format);
 QString bytes(qint64 count);
 QString val(const QJsonObject &o, const QString &key,
             const QString &otherwise = {});
@@ -116,6 +136,7 @@ private:
   QMenu menu;
   DesktopWindows windows;
   std::unique_ptr<Notifier> notifier;
+  ui::Badge trayBadge = ui::Badge::Normal;
   void summon(QWidget *);
   QAction *checkAction = nullptr, *batchAction = nullptr,
           *panelAction = nullptr;
@@ -141,6 +162,10 @@ private:
   QAction *resumeAction = nullptr;
   QWidget *pauseControl(const QString &app = {});
   QString pauseLabel(qint64 until) const;
+  QString when(qint64 timestamp) const;
+  QString distance(qint64 timestamp) const;
+  QSet<QString> expandedChecks;
+  QSet<qint64> expandedHistory;
   qint64 dismissedAt = 0;
   uint lastNotification = 0;
   bool initialDark = false, rendering = false;
@@ -171,6 +196,7 @@ private:
   QString dismissedLogin;
   QString warningText() const;
   QWidget *banner();
+  QWidget *failureLink();
   QDialog *dialog(QString title, int width);
   void present(QDialog *);
   void reviewShortcut(bool add);

@@ -137,6 +137,7 @@ QWidget *pair(const QString &title, const QString &caption,
 QWidget *stat(const QString &name, int count, const QString &icon,
               const QString &role, const QString &tone, bool compact) {
   auto w = frame("stat");
+  w->setProperty("tone", role);
   auto l = column(w, compact ? 7 : 11, 3);
   auto top = line(nullptr, 0, 5);
   top->addWidget(label(name, compact ? "small" : "meta", compact), 1);
@@ -198,6 +199,58 @@ QWidget *settingRow(QString title, QString details, QWidget *control) {
   l->addWidget(control);
   return w;
 }
+// Keep the heading as one native, checkable tab stop. The controls inside
+// the disclosure are separate siblings so the release selector stays usable
+// even when the rest of an application's settings are tucked away.
+QPushButton *disclosure(QWidget *heading, QWidget *details, const QString &key,
+                        const QString &name, const QString &description,
+                        bool expanded, std::function<void(bool)> changed) {
+  auto toggle = new LayoutButton;
+  toggle->setObjectName("disclosure");
+  toggle->setAccessibleName(name);
+  stamp(toggle, key);
+  toggle->setCheckable(true);
+  toggle->setChecked(expanded);
+  auto row = line(toggle, 9, 8);
+  heading->setAttribute(Qt::WA_TransparentForMouseEvents);
+  row->addWidget(heading, 1);
+  auto arrow = symbol("down", 14, colors().secondary);
+  arrow->setAttribute(Qt::WA_TransparentForMouseEvents);
+  row->addWidget(arrow);
+  auto indicate = [toggle, arrow, down = arrow->pixmap(),
+                   description](bool open) {
+    arrow->setPixmap(open ? down : down.transformed(QTransform().rotate(-90)));
+    toggle->setAccessibleDescription((open ? "Expanded. " : "Collapsed. ") +
+                                     description);
+  };
+  indicate(expanded);
+  if (!expanded)
+    details->hide();
+  QObject::connect(toggle, &QPushButton::toggled, details, [=](bool open) {
+    indicate(open);
+    changed(open);
+    details->setVisible(open);
+    if (!open)
+      return;
+    // A row at the bottom of the viewport may otherwise look unresponsive.
+    QTimer::singleShot(0, details, [toggle, details] {
+      if (!details->isVisible())
+        return;
+      for (auto parent = details->parentWidget(); parent;
+           parent = parent->parentWidget())
+        if (auto sc = qobject_cast<QScrollArea *>(parent)) {
+          const auto top = toggle->mapTo(sc->viewport(), QPoint()).y();
+          const auto bottom =
+              details->mapTo(sc->viewport(), QPoint()).y() + details->height();
+          auto bar = sc->verticalScrollBar();
+          bar->setValue(bar->value() +
+                        qMin(top, qMax(0, bottom - sc->viewport()->height())));
+          break;
+        }
+    });
+  });
+  return toggle;
+}
 void empty(QVBoxLayout *layout, const QString &title, const QString &subtitle) {
   auto box = frame("card");
   auto l = column(box, 22, 7);
@@ -250,10 +303,33 @@ QWidget *Shell::banner() {
     l->addWidget(button("", "close", "icon",
                         "Dismiss login notice for this session", [this, text] {
                           dismissedLogin = text;
+                          updateTray();
                           refreshViews();
                         }));
   }
   return w;
+}
+QWidget *Shell::failureLink() {
+  const auto count = state["unreadFailures"].toInt();
+  const auto title = QString("%1 failed action%2 · View history")
+                         .arg(count)
+                         .arg(count == 1 ? "" : "s");
+  auto link = button(title, "warn", "failure", title, [this] {
+    navigate("History");
+    // An older failed action can be below dozens of newer successful ones.
+    // Focus its summary without acknowledging it on the user's behalf.
+    auto id = state["historySequence"].toInteger();
+    for (const auto &entry : state["history"].toArray()) {
+      if (managerPosition && entry.toObject()["needs_review"].toBool()) {
+        managerPosition->key = "history-" + QString::number(id);
+        managerPosition->offset = 0;
+        break;
+      }
+      --id;
+    }
+  });
+  link->setIcon(glyph("warn", colors().warn));
+  return link;
 }
 QWidget *Shell::statusLine() {
   auto w = frame();
@@ -320,9 +396,12 @@ QWidget *Shell::panelView() {
   QString headline =
       n ? QString("%1 update%2 available").arg(n).arg(n == 1 ? "" : "s")
         : "No pending updates";
-  QString caption =
-      n ? QString("%1 ready · %2 need review").arg(ready).arg(n - ready)
-        : "Stable by default";
+  QString caption = n == ready ? "Ready to review"
+                    : n == 1   ? "Needs individual review"
+                               : QString("%1 ready · %2 %3 review")
+                                     .arg(ready)
+                                     .arg(n - ready)
+                                     .arg(n - ready == 1 ? "needs" : "need");
   if (state.isEmpty()) {
     headline = "Starting Verity…";
     caption = "Reading local installations";
@@ -350,8 +429,11 @@ QWidget *Shell::panelView() {
     caption = installable ? QString("%1 available to install").arg(installable)
                           : "Review individual releases";
     if (state.value("current").toInt() == state.value("installed").toInt() &&
-        state.value("installed").toInt())
+        state.value("installed").toInt()) {
       headline = "You’re up to date";
+      if (!installable)
+        caption = "All installed apps match their channels";
+    }
   }
   const bool neutral = state["unqueried"].toBool() ||
                        state["paused"].toBool() || state.isEmpty();
@@ -365,13 +447,17 @@ QWidget *Shell::panelView() {
                       : failed            ? colors().warn
                                           : colors().good));
   s->addWidget(pair(headline, caption), 1);
-  auto update = button("Update all", "download", ready ? "primary" : "",
-                       "Review all eligible updates",
-                       [this] { command("review", "all"); });
-  update->setEnabled(ready && !busy);
-  stamp(update, "batch");
-  s->addWidget(update);
+  if (ready > 0) {
+    auto update = button("Update all", "download", "primary",
+                         "Review all eligible updates",
+                         [this] { command("review", "all"); });
+    update->setEnabled(!busy);
+    stamp(update, "batch");
+    s->addWidget(update);
+  }
   main->addWidget(summary);
+  if (state["unreadFailures"].toInt())
+    main->addWidget(failureLink());
   if (!notice.isEmpty() || !warningText().isEmpty())
     main->addWidget(banner());
   auto info = line(nullptr);
@@ -399,10 +485,10 @@ QWidget *Shell::panelView() {
   auto open =
       button("Open application manager", "cube", "manager",
              "Open application manager", [this] { navigate("Applications"); });
-  auto arrow = symbol("arrow", 16, colors().text);
+  auto arrow = symbol("arrow", 16, managerInk);
   arrow->setAttribute(Qt::WA_TransparentForMouseEvents);
   auto direction = line(open, 0, 0);
-  direction->setContentsMargins(0, 0, px(2), 0);
+  direction->setContentsMargins(0, 0, px(11), 0);
   direction->addStretch();
   direction->addWidget(arrow);
   stamp(open, "manager");
@@ -641,7 +727,7 @@ QWidget *Shell::managerView() {
     }
     nav->addWidget(links);
     if (manager->property("expandSections").toBool() && !portalReducedMotion &&
-        !state["settings"].toObject()["reduce_motion"].toBool()) {
+        allowsMotion(*manager)) {
       auto expand = new QPropertyAnimation(links, "maximumHeight", links);
       expand->setStartValue(0);
       expand->setEndValue(links->sizeHint().height());
@@ -708,13 +794,14 @@ QWidget *Shell::managerView() {
     refresh->setEnabled(!busy);
     stamp(refresh, "check");
     head->addWidget(refresh);
-    auto enabled = state.value("eligible").toInt() > 0 && !busy;
-    auto update = button(
-        small ? "" : "Update all", "download", enabled ? "primary" : "",
-        "Review all eligible updates", [this] { command("review", "all"); });
-    update->setEnabled(enabled);
-    stamp(update, "batch");
-    head->addWidget(update);
+    if (state.value("eligible").toInt() > 0) {
+      auto update = button(small ? "" : "Update all", "download", "primary",
+                           "Review all eligible updates",
+                           [this] { command("review", "all"); });
+      update->setEnabled(!busy);
+      stamp(update, "batch");
+      head->addWidget(update);
+    }
   }
   if (page == "History" && !state.value("history").toArray().isEmpty())
     head->addWidget(button("Clear history", "", "", "Clear history", [this] {
@@ -724,6 +811,8 @@ QWidget *Shell::managerView() {
           "Clear history", [this] { command("clearHistory"); });
     }));
   main->addLayout(head);
+  if (page == "Applications" && state["unreadFailures"].toInt())
+    main->addWidget(failureLink());
   if (!notice.isEmpty() || !warningText().isEmpty())
     main->addWidget(banner());
   auto contents = page == "Applications" ? applications()
@@ -747,11 +836,28 @@ QWidget *Shell::managerView() {
         if (boxes[i]->y() <= bar->value() + 2 ||
             (bar->maximum() > 0 && bar->value() == bar->maximum()))
           active = i;
+      // Collapsed sections can share the same final scroll position. Keep
+      // the section that was actually selected while its focus is visible.
+      if (auto focus = sc->window()->focusWidget()) {
+        for (int i = 0; i < boxes.size(); ++i) {
+          if (boxes[i]->isAncestorOf(focus) &&
+              sc->viewport()->rect().intersects(QRect(
+                  focus->mapTo(sc->viewport(), QPoint()), focus->size()))) {
+            active = i;
+            break;
+          }
+        }
+      }
       if (auto current = shortcuts.value(active))
         current->setChecked(true);
     };
     connect(sc->verticalScrollBar(), &QScrollBar::valueChanged, body, mark);
     connect(sc->verticalScrollBar(), &QScrollBar::rangeChanged, body, mark);
+    connect(qApp, &QApplication::focusChanged, body,
+            [sc, mark](QWidget *, QWidget *next) {
+              if (next && sc->isAncestorOf(next))
+                mark();
+            });
     QTimer::singleShot(0, body, mark);
   }
   main->addWidget(sc, 1);
@@ -759,9 +865,16 @@ QWidget *Shell::managerView() {
     auto footer = line(nullptr, 0, 6);
     footer->addWidget(symbol("shield", 15, colors().secondary));
     int ready = state.value("eligible").toInt();
-    auto summary = QString("%1 ready to update · %2 need separate review")
-                       .arg(ready)
-                       .arg(state.value("pending").toInt() - ready);
+    const int separate = state.value("pending").toInt() - ready;
+    QStringList counts;
+    if (ready)
+      counts << QString("%1 ready to update").arg(ready);
+    if (separate)
+      counts << QString("%1 %2 separate review")
+                    .arg(separate)
+                    .arg(separate == 1 ? "needs" : "need");
+    auto summary = counts.isEmpty() ? QString("Updates require your approval")
+                                    : counts.join(" · ");
     if (!QSystemTrayIcon::isSystemTrayAvailable())
       summary =
           state["appImage"].toBool() && !state["menuInstalled"].toBool()
@@ -784,7 +897,7 @@ QWidget *Shell::applications() {
                         "large", colors().secondary, small),
                    1);
   stats->addWidget(stat("Updates", state.value("pending").toInt(), "up", "v",
-                        colors().accent, small),
+                        updateOrange(), small),
                    1);
   stats->addWidget(stat("Up to date", state.value("current").toInt(),
                         "checkcircle", "positive", colors().good, small),
@@ -942,50 +1055,75 @@ QWidget *Shell::settings() {
   scale("tray_scale", "Tray window scale", "Size of the compact panel.");
   scale("manager_scale", "Main window scale",
         "Size of the manager and its dialogs.");
-  toggle("reduce_motion", "Reduce motion",
-         portalReducedMotion
-             ? "Your desktop requests reduced motion. The logo stays still."
-             : "Keep the iruixos box still on hover and focus.");
+  const QStringList formats{"System", "12-hour", "24-hour"};
+  entry(general,
+        settingRow("Time format",
+                   "Use the desktop clock format or choose your own.",
+                   combo("Time format", formats,
+                         formats.indexOf(val(s, "time_format", "System")),
+                         [this, formats](int index) {
+                           setting("time_format", formats.at(index));
+                         })));
   auto releases = group(sections[1]);
   for (auto item : state.value("apps").toArray()) {
     QString app = item.toString();
     auto container = frame();
-    auto block = line(container, 0, 0);
+    auto block = column(container, 0, 0);
+    auto header = line(nullptr, 0, 10);
+    header->setContentsMargins(px(2), px(2), px(11), px(2));
+    auto heading = frame();
+    auto row = line(heading, 0, 10);
     auto mark = art(app.toLower(), small ? 22 : 30);
     stamp(mark, "settings-icon-" + app);
-    auto gutter = column(nullptr, 0, 0);
-    gutter->setContentsMargins(px(11), px(small ? 17 : 14), 0, 0);
-    gutter->addWidget(mark);
-    gutter->addStretch();
-    block->addLayout(gutter);
-    auto channels = column(nullptr, 0, 0);
-    block->addLayout(channels, 1);
+    row->addWidget(mark);
+    auto details = frame();
+    auto channels = column(details, 0, 0);
     entry(releases, container);
     auto pref = s["apps"].toObject()[app].toObject();
     bool pre = pref["previews"].toBool();
     auto channel =
         combo(app + " release channel", {"Stable", "Pre-release"}, pre ? 1 : 0,
               [this, app](int i) { setting("previews", i == 1, app); });
-    channels->addWidget(
-        settingRow(app,
-                   pre ? "Includes published previews and stable releases."
-                       : "Stable releases only.",
-                   channel));
+    channel->setAccessibleDescription(
+        pre ? "Includes published previews and stable releases."
+            : "Stable releases only.");
+    auto policy = state.value("links").toObject()[app].toObject();
+    bool linked = policy["linked"].toBool();
+    bool broken = state.value("syncErrors").toArray().contains(app);
+    auto description = pauseLabel(policy["pause_until"].toInteger());
+    if (description.isEmpty() && state.value("paused").toBool())
+      description = "Global pause applies.";
+    QStringList summary;
+    if (broken)
+      summary << "Sync error";
+    if (!description.isEmpty())
+      summary << description;
+    else if (linked && !broken)
+      summary << "Synced checks";
+    if (summary.isEmpty())
+      summary << "Checks and options";
+    auto caption = summary.join(" · ");
+    row->addWidget(pair(app, caption), 1);
+    header->addWidget(disclosure(heading, details, "checks-" + app,
+                                 app + " checks and options", caption,
+                                 expandedChecks.contains(app),
+                                 [this, app](bool open) {
+                                   if (open)
+                                     expandedChecks.insert(app);
+                                   else
+                                     expandedChecks.remove(app);
+                                 }),
+                      1);
+    header->addWidget(channel);
+    block->addLayout(header);
+    block->addWidget(details);
     auto options = line(nullptr, 0, 4);
     options->setContentsMargins(px(10), 0, px(10), px(9));
-    auto until = state.value("links")
-                     .toObject()
-                     .value(app)
-                     .toObject()
-                     .value("pause_until")
-                     .toInteger();
-    auto description = pauseLabel(until);
-    entry(channels, settingRow(app + " checks",
-                               !description.isEmpty() ? description
-                               : state.value("paused").toBool()
-                                   ? "Global pause applies."
-                                   : "Follow the saved schedule.",
-                               pauseControl(app)));
+    entry(channels,
+          settingRow(app + " checks",
+                     !description.isEmpty() ? description
+                                            : "Follow the saved schedule.",
+                     pauseControl(app)));
     for (auto item : state["copyGroups"].toArray()) {
       const auto group = item.toObject();
       if (val(group, "app") != app)
@@ -1003,13 +1141,10 @@ QWidget *Shell::settings() {
     }
     auto manual = val(pref, "manual");
     if (app != "Verity") {
-      auto policy = state.value("links").toObject()[app].toObject();
-      bool linked = policy["linked"].toBool();
-      bool broken = state.value("syncErrors").toArray().contains(app);
       auto sync = button(
           broken   ? "Sync error"
-          : linked ? "Unlink"
-                   : "Link…",
+          : linked ? "Unlink settings"
+                   : "Link settings…",
           "", "quiet",
           (linked ? "Unlink " : "Link ") + app + " update settings",
           [this, app, linked] {
@@ -1138,42 +1273,77 @@ QWidget *Shell::settings() {
 }
 QWidget *Shell::history() {
   auto content = frame();
-  auto root = column(content, 0, 10);
+  auto root = column(content, 0, 6);
   if (state.value("history").toArray().isEmpty())
     empty(root, "No activity yet",
           "Installations, updates and cancelled downloads will appear here.");
+  auto next = state.value("historySequence").toInteger();
   for (auto v : state.value("history").toArray()) {
+    const auto id = next--;
     auto item = v.toObject();
     auto w = frame("card");
-    auto l = column(w, 13, 6);
+    auto l = column(w, 2, 0);
+    auto heading = frame();
+    auto header = line(heading, 0, 10);
+    auto summary = column(nullptr, 0, 3);
     auto title = line(nullptr, 0, 8);
     QString app = val(item, "app");
     auto outcome = val(item, "outcome");
-    title->addWidget(art(app.toLower(), 26));
-    title->addWidget(appHeading(app));
+    const bool unread = item["needs_review"].toBool();
+    header->addWidget(art(app.toLower(), small ? 22 : 28));
+    title->addWidget(label(app, "h"));
+    if (unread)
+      title->addWidget(symbol("warn", 15, colors().warn));
     title->addWidget(label(
         outcome, outcome == "Failed"                              ? "bad"
                  : outcome == "Cancelled" || outcome == "Skipped" ? "warning"
                                                                   : "good"));
     title->addStretch();
-    auto time = label(when(item["at"].toInteger()), "small");
+    const auto timestamp = when(item["at"].toInteger());
+    auto time = label(timestamp, "small", small);
     if (!small)
       title->addWidget(time);
-    l->addLayout(title);
+    summary->addLayout(title);
+    const auto transition = val(item, "before") + " → " + val(item, "target") +
+                            " · " + val(item, "method");
+    summary->addWidget(label(transition, "small", true));
     if (small)
-      l->addWidget(time);
-    l->addWidget(label(val(item, "before") + " → " + val(item, "target") +
-                           " · " + val(item, "method"),
-                       "strong", true));
-    if (!val(item, "observed").isEmpty())
-      l->addWidget(label("Detected " + val(item, "observed") +
-                             (outcome == "Removed" ? " on the retained copy"
-                                                   : " after installation"),
-                         "meta", true));
-    l->addWidget(label(val(item, "integrity"), "meta", true));
-    for (QString key : {"instance", "message"}) {
-      l->addWidget(selectable(val(item, key), "small"));
-    }
+      summary->addWidget(time);
+    header->addLayout(summary, 1);
+    auto details = frame();
+    // Do not build hundreds of hidden selectable path and message widgets.
+    auto populate = [item, details, outcome] {
+      if (details->layout())
+        return;
+      auto body = column(details, 9, 6);
+      body->addWidget(divider());
+      if (!val(item, "observed").isEmpty())
+        body->addWidget(
+            label("Detected " + val(item, "observed") +
+                      (outcome == "Removed" ? " on the retained copy"
+                                            : " after installation"),
+                  "meta", true));
+      for (QString key : {"integrity", "instance", "message"})
+        if (!val(item, key).isEmpty())
+          body->addWidget(selectable(val(item, key), "small"));
+    };
+    const bool expanded = expandedHistory.contains(id);
+    if (expanded)
+      populate();
+    l->addWidget(
+        disclosure(heading, details, "history-" + QString::number(id),
+                   app + " · " + outcome + " · " + timestamp,
+                   (unread ? "Needs review. " : "") + transition, expanded,
+                   [this, id, unread, populate](bool open) {
+                     if (open) {
+                       expandedHistory.insert(id);
+                       populate();
+                       if (unread)
+                         send({{"cmd", "acknowledgeFailure"}, {"id", id}});
+                     } else
+                       expandedHistory.remove(id);
+                   }));
+    l->addWidget(details);
     root->addWidget(w);
   }
   root->addStretch();
@@ -1189,9 +1359,7 @@ QWidget *Shell::about() {
   top->addWidget(
       pair("Verity", "Version " + val(state, "version"), "brandLarge"), 1);
   auto credit = new BrandCredit;
-  credit->setReducedMotion(
-      portalReducedMotion ||
-      state.value("settings").toObject()["reduce_motion"].toBool());
+  credit->setReducedMotion(portalReducedMotion);
   stamp(credit, "website");
   header->addLayout(top);
   if (small)

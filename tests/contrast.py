@@ -75,6 +75,17 @@ for mode, token in enumerate(("graphite", "paper")):
     measure(token + " progress", ramp(*stops), [line], 3)
     arrow = colors((root.parents[2] / "resources/symbols/down.svg").read_text())
     measure(token + " drop-down", arrow, [raised], 3)
+    stat_label = colors(theme.split('replace("@statText"')[1].split(")")[0])[mode]
+    orange = colors(theme.split("QString updateOrange()")[1].split("}")[0])[mode]
+    for key, number in (("silver", text), ("orange", orange), ("green", good)):
+        wash = colors(theme.split('replace("@' + key + 'Wash"')[1].split(")")[0])[mode]
+        measure(token + " " + key + " card", [stat_label, number], ramp(wash, panel))
+ink = colors((root / "shell.h").read_text().split("managerInk = ")[1])[0]
+for kind in ("manager", "manager:hover", "manager:pressed"):
+    stops = colors(theme.split("QPushButton#" + kind + " {")[1].split(";")[0])
+    assert len(stops) >= 2
+    for a, b in zip(stops, stops[1:]):
+        measure(kind, [ink], ramp(a, b))
 for kind in ("primary", "primary:hover"):
     stops = colors(theme.split("QPushButton#" + kind + " {")[1].split(";")[0])
     measure(kind, ramp(*stops), ["#ffffff"])

@@ -191,7 +191,7 @@ bool Notifier::start() {
     return false;
   }
   registered = true;
-  update();
+  update(false);
   auto service = new QDBusServiceWatcher(
       watcher, bus, QDBusServiceWatcher::WatchForRegistration, this);
   connect(service, &QDBusServiceWatcher::serviceRegistered, this,
@@ -216,25 +216,35 @@ Notifier::~Notifier() {
 TrayTip Notifier::tip() const {
   return {{}, {}, "Verity", description.toHtmlEscaped()};
 }
-void Notifier::update() {
-  if (description == tray.toolTip() && !pixmaps.isEmpty())
-    return;
+void Notifier::update(bool needsAttention) {
+  const bool newStatus = attention != needsAttention;
+  const bool newTip = description != tray.toolTip();
+  const bool newIcon = iconKey != tray.icon().cacheKey() || pixmaps.isEmpty();
   description = tray.toolTip();
-  pixmaps.clear();
-  for (int size : {22, 32, 48, 64}) {
-    const auto image = tray.icon()
-                           .pixmap(QSize(size, size), 1.0)
-                           .toImage()
-                           .convertToFormat(QImage::Format_ARGB32);
-    if (image.isNull())
-      continue;
-    QByteArray bytes(image.sizeInBytes(), Qt::Uninitialized);
-    qToBigEndian<quint32>(image.constBits(), image.sizeInBytes() / 4,
-                          bytes.data());
-    pixmaps.append({image.width(), image.height(), bytes});
+  attention = needsAttention;
+  if (newIcon) {
+    iconKey = tray.icon().cacheKey();
+    pixmaps.clear();
+    for (int size : {16, 22, 24, 32, 48, 64}) {
+      const auto image = tray.icon()
+                             .pixmap(QSize(size, size), 1.0)
+                             .toImage()
+                             .convertToFormat(QImage::Format_ARGB32);
+      if (image.isNull())
+        continue;
+      QByteArray bytes(image.sizeInBytes(), Qt::Uninitialized);
+      qToBigEndian<quint32>(image.constBits(), image.sizeInBytes() / 4,
+                            bytes.data());
+      pixmaps.append({image.width(), image.height(), bytes});
+    }
+    emit NewIcon();
   }
-  emit NewIcon();
-  emit NewToolTip();
+  if (newStatus || (attention && newIcon))
+    emit NewAttentionIcon();
+  if (newStatus)
+    emit NewStatus(status());
+  if (newTip)
+    emit NewToolTip();
 }
 void Notifier::Activate(int x, int y) {
   windows.trayPoint(x, y);

@@ -1007,7 +1007,7 @@ checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
 name = "verity"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cc",
  "cxx",
@@ -1020,7 +1020,7 @@ dependencies = [
 
 [[package]]
 name = "verity-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "ed25519-dalek",

@@ -556,6 +556,7 @@ pub fn history(p: &Plan) -> HistoryEntry {
         observed: None,
         integrity: "Not completed".into(),
         outcome: "Cancelled".into(),
+        needs_review: false,
         message: "Cancelled before download.".into(),
     }
 }

@@ -289,6 +289,7 @@ impl Removal {
             observed: None,
             integrity: "Recheck both installations".into(),
             outcome: "Cancelled".into(),
+            needs_review: false,
             message: "Kept both installations.".into(),
         }
     }

@@ -2,6 +2,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFontInfo>
+#include <QKeyEvent>
 #include <QListView>
 #include <QPainter>
 #include <QRegularExpression>
@@ -23,6 +24,7 @@ static const Colors paper = {
     "#f6f6f8", "#ffffff", "#f8f8fa", "#ececf1", "#dbdbe3", "#22222b", "#5e5e6d",
     "#a52c60", "#136e45", "#825308", "#b52439", "#f9e9ef", "#aa265c"};
 const Colors &colors() { return darkMode ? graphite : paper; }
+QString updateOrange() { return darkMode ? "#ffac65" : "#9b410b"; }
 bool isDark() { return darkMode; }
 qreal textScale() {
   static const qreal factor =
@@ -82,6 +84,10 @@ QWidget#compact { background: @surface; border: 1px solid @line; border-radius: 
 QWidget#side { background: @canvas; border-right: 1px solid @line; }
 QWidget#footer { background: @canvas; border-top: 1px solid @line; border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
 QWidget#stat, QWidget#card { background: @panel; border: 1px solid @line; border-radius: 10px; }
+QWidget#stat[tone="large"] { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @silverWash,stop:1 @panel); border-color:@silverLine; }
+QWidget#stat[tone="v"] { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @orangeWash,stop:1 @panel); border-color:@orangeLine; }
+QWidget#stat[tone="positive"] { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @greenWash,stop:1 @panel); border-color:@greenLine; }
+QWidget#stat QLabel#small, QWidget#stat QLabel#meta { color: @statText; }
 QWidget#summary { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @tint,stop:0.85 @panel); border: 1px solid @line; border-radius: 10px; }
 QWidget#notice { background: @tint; border: 1px solid @line; border-radius: 8px; }
 QWidget#divider { background: @line; max-height: 1px; min-height: 1px; }
@@ -100,7 +106,7 @@ QTextEdit#small { color: @secondary; font-size: 11px; }
 QLabel#version, QLabel#versionOffer { font-weight: 600; font-size: 13px; }
 QLabel#versionOffer { color: @accent; }
 QLabel#large { font-size: 22px; font-weight: 660; }
-QLabel#v { font-size: 22px; font-weight: 670; color: @accent; }
+QLabel#v { font-size: 22px; font-weight: 670; color: @orange; }
 QLabel#positive { font-size: 22px; font-weight: 670; color: @good; }
 QLabel#good { font-size: 12px; font-weight: 600; color: @good; }
 QLabel#warning { font-size: 12px; font-weight: 600; color: @warn; }
@@ -125,8 +131,13 @@ QPushButton#section:checked { color:@text; background:@tint; }
 QPushButton#section:focus { border:2px solid @highlight; padding:5px 4px 5px 10px; }
 QPushButton#filter, QPushButton#active { font-size: 11px; padding: 3px 8px; }
 QPushButton#active { background:@raised; color:@text; border-color:@raised; }
-QPushButton#manager { padding: 7px 10px; text-align:left; }
+QPushButton#manager { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.3,stop:0 #ff4baa,stop:0.52 #ff706e,stop:1 #ff9c43); color:@managerInk; border:2px solid transparent; padding: 7px 34px 7px 10px; font-weight:660; text-align:left; }
+QPushButton#manager:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.3,stop:0 #ff65b9,stop:0.52 #ff857d,stop:1 #ffb05e); }
+QPushButton#manager:pressed { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.3,stop:0 #f63c9e,stop:1 #fa8938); color:@managerInk; }
 QPushButton#warning { color:@danger; }
+QPushButton#failure { background:@tint; color:@warn; }
+QPushButton#failure:hover { border-color:@warn; }
+QPushButton#failure:focus { border:2px solid @highlight; }
 QPushButton:hover, QComboBox:hover { border-color: @secondary; }
 QPushButton#icon:hover, QPushButton#quiet:hover, QPushButton#nav:hover, QPushButton#filter:hover { background: @raised; color:@text; }
 QPushButton#name:hover { color: @accent; }
@@ -148,9 +159,13 @@ QPushButton#edition { background:@panel; border:2px solid @line; border-radius:1
 QPushButton#edition:hover { background:@raised; border-color:@accent; }
 QPushButton#edition:pressed { background:@tint; }
 QPushButton#edition:focus { padding:0; border-color:@highlight; }
+QPushButton#disclosure { background:transparent; border:2px solid transparent; border-radius:8px; padding:0; }
+QPushButton#disclosure:hover { background:@raised; }
+QPushButton#disclosure:pressed { background:@tint; }
+QPushButton#disclosure:focus { padding:0; border-color:@highlight; }
 QPushButton#filter:focus, QPushButton#active:focus { padding: 2px 7px; }
 QPushButton#quiet:focus { padding: 3px; }
-QPushButton#manager:focus { padding: 6px 9px; }
+QPushButton#manager:focus { padding: 7px 34px 7px 10px; border: 2px solid @text; }
 QPushButton#nav[compactNav="true"], QPushButton#selected[compactNav="true"] { text-align: center; padding: 8px 0; }
 QComboBox QAbstractItemView { background: @raised; color:@text; selection-background-color:#a5235e; selection-color:white; }
 QScrollArea { border: none; background: transparent; }
@@ -183,6 +198,15 @@ QProgressBar::chunk { border-radius:4px; background:qlineargradient(x1:0,y1:0,x2
       .replace("@danger", c.danger)
       .replace("@warn", c.warn)
       .replace("@tint", c.tint)
+      .replace("@managerInk", managerInk)
+      .replace("@silverWash", dark ? "#393b45" : "#dee1e9")
+      .replace("@silverLine", dark ? "#474953" : "#caced8")
+      .replace("@orangeWash", dark ? "#482d20" : "#ffe1c7")
+      .replace("@orangeLine", dark ? "#63412b" : "#ebc3a0")
+      .replace("@greenWash", dark ? "#173d31" : "#d6f3e3")
+      .replace("@greenLine", dark ? "#2a5445" : "#a9dac1")
+      .replace("@statText", dark ? "#d9d9e0" : "#464652")
+      .replace("@orange", updateOrange())
       .replace("@progressStart", dark ? "#fa319f" : "#a5235e")
       .replace("@progressEnd", dark ? "#ff963f" : "#ae431b")
       .replace("@highlight", c.highlight);
@@ -409,7 +433,9 @@ QIcon glyph(const QString &name, const QString &color) {
   QFile f(":/" + name + ".svg");
   if (!f.open(QIODevice::ReadOnly))
     return {};
-  QByteArray svg = f.readAll().replace("#ffffff", color.toLatin1());
+  QByteArray svg = f.readAll()
+                       .replace("#ffffff", color.toLatin1())
+                       .replace("#858590", color.toLatin1());
   QSvgRenderer renderer(svg);
   QPixmap p(64, 64);
   p.fill(Qt::transparent);
@@ -418,6 +444,40 @@ QIcon glyph(const QString &name, const QString &color) {
   painter.end();
   return QIcon(p);
 }
+QIcon trayIcon(Badge badge) {
+  if (badge == Badge::Normal)
+    return QIcon(":/verity-mark.svg");
+  // Composite the badge into the regular pixmap too, for hosts without
+  // SNI overlays. Use shapes that remain recognisable on a 16 px panel.
+  QSvgRenderer logo(QStringLiteral(":/verity-mark.svg"));
+  QIcon result;
+  const QColor ink("#19151c");
+  for (int size : {16, 22, 24, 32, 48, 64, 128}) {
+    QPixmap canvas(size, size);
+    canvas.fill(Qt::transparent);
+    QPainter p(&canvas);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setWindow(0, 0, 100, 100);
+    logo.render(&p, QRectF(-9, -6, 92, 92));
+    p.setPen(QPen(ink, 4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (badge == Badge::Attention) {
+      p.setBrush(QColor("#ffda49"));
+      p.drawPolygon(QPolygonF{{68, 36}, {98, 92}, {38, 92}});
+      p.setPen(QPen(ink, 7, Qt::SolidLine, Qt::RoundCap));
+      p.drawLine(68, 56, 68, 69);
+      p.drawPoint(68, 81);
+    } else {
+      p.setBrush(QColor("#ff9251"));
+      p.drawEllipse(QPointF(71, 69), 27, 27);
+      p.setPen(QPen(ink, 7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+      p.drawLine(71, 56, 71, 82);
+      p.drawPolyline(QPolygonF{{58, 69}, {71, 56}, {84, 69}});
+    }
+    p.end();
+    result.addPixmap(canvas);
+  }
+  return result;
+}
 QLabel *symbol(const QString &name, int size, const QString &color) {
   auto l = label("");
   size = px(size);
@@ -425,6 +485,21 @@ QLabel *symbol(const QString &name, int size, const QString &color) {
   l->setPixmap(
       glyph(name, color).pixmap(QSize(size, size), qApp->devicePixelRatio()));
   return l;
+}
+LayoutButton::LayoutButton() {
+  setCursor(Qt::PointingHandCursor);
+  setAutoDefault(false);
+  setFocusPolicy(Qt::StrongFocus);
+  setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+}
+void LayoutButton::keyPressEvent(QKeyEvent *event) {
+  if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+    if (!event->isAutoRepeat())
+      click();
+    event->accept();
+    return;
+  }
+  QPushButton::keyPressEvent(event);
 }
 QPushButton *button(const QString &text, const QString &icon,
                     const QString &style, const QString &desc,
@@ -439,7 +514,8 @@ QPushButton *button(const QString &text, const QString &icon,
   b->setAutoDefault(false);
   b->setFocusPolicy(Qt::StrongFocus);
   if (!icon.isEmpty()) {
-    auto fg = style == "primary" ? "#ffffff"
+    auto fg = style == "manager"   ? managerInk
+              : style == "primary" ? "#ffffff"
               : style == "icon" || style == "nav" || style == "quiet"
                   ? colors().secondary
                   : colors().text;
@@ -467,16 +543,17 @@ void replace(QWidget *container, QWidget *child) {
     child->show();
 }
 void stamp(QWidget *w, const QString &role) { w->setProperty("key", role); }
-QString when(qint64 t) {
-  return t > 0 ? QLocale().toString(
-                     QDateTime::fromSecsSinceEpoch(t).toLocalTime(),
-                     QLocale::ShortFormat)
-               : "Never";
-}
-QString distance(qint64 t) {
-  if (!t)
-    return "Not checked yet";
-  return "Checked " + when(t);
+QString localTimestamp(qint64 t, const QString &format) {
+  if (t <= 0)
+    return "Never";
+  const auto local = QDateTime::fromSecsSinceEpoch(t).toLocalTime();
+  const QLocale locale;
+  if (format != "12-hour" && format != "24-hour")
+    return locale.toString(local, QLocale::ShortFormat);
+  // Preserve the user's date order, local time zone and language.
+  return locale.toString(local.date(), QLocale::ShortFormat) + " " +
+         locale.toString(local.time(),
+                         format == "12-hour" ? "h:mm AP" : "HH:mm");
 }
 QString bytes(qint64 count) {
   return QString::number(double(count) / 1048576., 'f', 1) + " MiB";

@@ -9,7 +9,7 @@ Scope as of 29 December 2026. The catalog is deliberately closed. The applicatio
 | LinkWatch | [main](https://github.com/iruixos/LinkWatch/tree/4c6d7974468b8afb76a03e740a3b3e5e95bac761) | [1.1.2](https://github.com/iruixos/LinkWatch/releases/tag/release-1.1.2) | `release-1.1.2` |
 | Vocum | [beta/1.3](https://github.com/iruixos/Vocum/tree/4cbcfe58ea308040862a4a5b2ba1a6a12dc57231) | [1.2.4](https://github.com/iruixos/Vocum/releases/tag/release-1.2.4), [1.3.0 Beta 16](https://github.com/iruixos/Vocum/releases/tag/beta-1.3.0-16) | `beta-1.3.0-16` |
 | DiskLens | [main](https://github.com/iruixos/DiskLens/tree/045b079477d27cc0c5655020961864257ba0fd0c) | [1.1.1](https://github.com/iruixos/DiskLens/releases/tag/release-1.1.1) | `release-1.1.1` |
-| Verity | [Repository](https://github.com/iruixos/Verity) | Empty public release list before publication | `release-0.1.0` |
+| Verity | [Repository](https://github.com/iruixos/Verity) | [0.1.0](https://github.com/iruixos/Verity/releases/tag/release-0.1.0) | `release-0.1.1` |
 
 At refresh the published asset digests matched all 42 files in the three companion upload inventories. An empty list and a failed lookup are different states. A locally signed build can be recognized before publication. It cannot be downloaded through Verity until its corresponding public release and required assets are available. No fallback to similarly named projects. Checks for the executable, desktop ID and package name covered the development host, the Arch repositories and AUR, Debian 12, Ubuntu 24.04, Fedora 44 and the iruixos namespace. No conflicting exact package or desktop ID surfaced in the checked scope. This is a point-in-time check.
 

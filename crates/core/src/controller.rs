@@ -86,6 +86,9 @@ pub enum Action {
     ClearCache,
     OpenCache,
     ClearHistory,
+    AcknowledgeFailure {
+        id: u64,
+    },
     Resume,
     Cancel,
     Quit,
@@ -182,6 +185,7 @@ impl<T: Transport> Controller<T> {
                     observed: None,
                     integrity: "Rechecked local files".into(),
                     outcome: "Recovered".into(),
+                    needs_review: false,
                     message: "Checked interrupted work and cleaned up Verity’s staging files. Review any external replacement with its manager.".into(),
                 });
                 let _ = state::store(&local.paths.history(), &local.history);
@@ -298,6 +302,7 @@ impl<T: Transport> Controller<T> {
                         observed: Some(i.local_version()),
                         integrity: "Recognised signed image".into(),
                         outcome: "Detected".into(),
+                        needs_review: false,
                         message: if self.local.policy(i.app).held(&i.path) {
                             "Version changed outside Verity. Routine upgrades are on hold."
                         } else {
@@ -523,6 +528,15 @@ impl<T: Transport> Controller<T> {
                 "verification":snapshot.and_then(|s|s.blocked.as_deref()),"key":r.notification_key
             });
             item["selfMonitor"] = json!(i.method == Method::SelfMonitor);
+            // A held version, an offline check and an app not yet installed
+            // are routine states. Only flag an actionable comparison problem.
+            item["reviewVersion"] = json!(
+                r.fresh
+                    && self.tracks(i)
+                    && i.installed()
+                    && r.comparison == Comparison::Unknown
+                    && !self.local.links.errors.contains(&app)
+            );
             if migration::external(i) {
                 let managed = self
                     .instances
@@ -615,6 +629,8 @@ impl<T: Transport> Controller<T> {
             "current":rows.iter().filter(|r|r.comparison==Comparison::Current).count(),"checking":checking,
             "failed":failed,"stale":stale,"status":status,"last":last,"rateLimited":limited,
             "retry":self.github.cache.retry_at,"history":self.local.history.entries,"settings":self.local.settings,
+            "historySequence":self.local.history.newest(),
+            "unreadFailures":self.local.history.entries.iter().filter(|e|e.needs_review).count(),
             "warning":warning,"writable":self.local.writable,"cache":self.local.paths.cache,
             "loginNotice":login.notice,"loginFile":startup.then(|| self.local.paths.autostart()),
             "loginReview":login_review,"appImage":portable,
@@ -1260,7 +1276,7 @@ impl<T: Transport> Controller<T> {
             }
             "close_to_tray" => new.close_to_tray = serde_json::from_value(value)?,
             "notifications" => new.notifications = serde_json::from_value(value)?,
-            "reduce_motion" => new.reduce_motion = serde_json::from_value(value)?,
+            "time_format" => new.time_format = serde_json::from_value(value)?,
             "theme" => new.theme = serde_json::from_value::<Theme>(value)?,
             "manager_scale" => new.manager_scale = serde_json::from_value(value)?,
             "tray_scale" => new.tray_scale = serde_json::from_value(value)?,
@@ -1496,9 +1512,16 @@ impl<T: Transport> Controller<T> {
             }
             Action::ClearHistory => {
                 ensure!(self.local.writable, "History is read-only");
-                self.local.history.entries.clear();
+                self.local.history.clear();
                 self.save_history(emit);
                 emit(self.model(false));
+            }
+            Action::AcknowledgeFailure { id } => {
+                ensure!(self.local.writable, "History is read-only");
+                if self.local.history.acknowledge_failure(id) {
+                    self.save_history(emit);
+                    emit(self.model(false));
+                }
             }
             Action::Cancel | Action::Quit => {}
         }

@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/readme-header-0.1.0.png" alt="Verity 0.1.0" width="100%" />
+  <img src="docs/readme-header-0.1.1.png" alt="Verity 0.1.1" width="100%" />
 </h1>
 
 <p align="center">
@@ -19,24 +19,24 @@
 
 Verity checks [LinkWatch](https://github.com/iruixos/LinkWatch), [Vocum](https://github.com/iruixos/Vocum), [DiskLens](https://github.com/iruixos/DiskLens) and itself for new releases. Review a single update, approve several together or install a missing app.
 
-**First build · 0.1.0 · Linux x86-64**
+**Stable · 0.1.1 · Linux x86-64**
 
 [Get started](#get-started) · [Release notes](RELEASE_NOTES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Security](docs/SECURITY.md) · [Build and packaging](docs/PACKAGING.md)
 
 ## Get started
 
-The primary download is **`Verity-0.1.0-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.0` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
+The primary download is **`Verity-0.1.1-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.1` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
 
 1. Download the AppImage, `SHA256SUMS` and `SHA256SUMS.sig` into an empty folder.
 2. Verify the [publisher signature and the exact file](docs/SECURITY.md#verify-a-release). A checksum alone is insufficient.
 3. From that folder, run as your regular desktop user.
 
 ```sh
-chmod u+x ./Verity-0.1.0-x86_64.AppImage
-./Verity-0.1.0-x86_64.AppImage
+chmod u+x ./Verity-0.1.1-x86_64.AppImage
+./Verity-0.1.1-x86_64.AppImage
 ```
 
-No FUSE support? Run `./Verity-0.1.0-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
+No FUSE support? Run `./Verity-0.1.1-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
 
 **Optional desktop shortcut** — In Settings, choose **Application menu → Add** and review the paths. Remove the shortcut before moving or replacing the image. Start at login is separate and off by default. Enable it from the copy you want to keep, after moving or integrating the AppImage. If the desktop has no tray, reopen the image or shortcut to reach the running instance.
 
@@ -47,16 +47,29 @@ No FUSE support? Run `./Verity-0.1.0-x86_64.AppImage --appimage-extract-and-run`
 - Activate the tray icon to toggle the compact panel. The context menu also opens the panel and the full manager. Some desktops only display the menu. On Plasma Wayland, Verity uses the tray click position. When you launch from Dolphin, Gear Lever or a shortcut, it also looks up the panel's tray area. X11 uses tray geometry where available. Other Wayland sessions may use compositor placement.
 - Open the manager for **All** applications, installation details, **History**, **Settings** and **About**. Select a detected copy to inspect its path and owner or launch it. Use the file chooser for AppImages outside the usual folders.
 - Choose **Launch** beside a verified app. A running copy has a green dot, a **Running** label in the wide manager and a **Show** button. Show asks for the existing window even if you select a second copy. On desktops that block activation, use the app’s tray icon or the window switcher. Quit the app before changing versions.
-- **Install** opens a review. When there are several builds, select a card with a click, Space or Enter. Check the requirements, version and destination. **Change edition** returns to the choices. **Review** opens the update decision for an existing copy. **Update all** reviews eligible copies together. Confirm before downloading. Watch progress or cancel. Verity never starts an app just because it downloaded it.
+- **Install** opens a review. When there are several builds, select a card with a click, Space or Enter. Check the requirements, version and destination. **Change edition** returns to the choices. **Review** opens the update decision for an existing copy. **Update all** appears only when at least one copy is eligible. It opens a review of those copies together. Confirm before downloading. Watch progress or cancel. Verity never starts an app just because it downloaded it.
 - Stable is the default. Choose **Pre-release** per application to include previews. Returning to Stable changes the feed. It does not silently replace a newer preview with an older stable build.
 - Verity checks hourly by default. Choose a different interval or manual mode, enable login startup, or turn off notifications. Pauses apply to scheduled checks and reminders. You can still make a deliberate one-time check. Offline results retain their last known time. Changing an installation requires a fresh check.
-- Open **Settings** to jump to **General**, **Release channels and installations** or **Downloads and verification**. On a narrow screen use the Settings menu. Each app has one icon beside its controls. Saving keeps your place.
+- Open **Settings** to jump to **General**, **Release channels and installations** or **Downloads and verification**. On a narrow screen use the Settings menu. Under **Release channels and installations**, choose a channel directly. Select an app’s name or chevron to reveal its checks, pause controls and installation options. Saving keeps your place.
+- Under **Settings → General → Time format**, choose **System** (the default), **12-hour** or **24-hour**. This changes the clock throughout Verity. Dates and time zones stay local.
 - In **Settings**, set **Tray window scale** and **Main window scale** independently to 100%, 125%, 150%, 175% or 200%. These apply on top of desktop scaling. The manager opens with room for the Applications list and About where space allows. Long settings, large text and small displays can still require scrolling.
-- Choose System, Light or Dark. Use Tab, Shift+Tab, Space and Enter to navigate. Escape dismisses the panel. F5 checks releases, Ctrl+, opens settings, Ctrl+W closes the window, and Ctrl+Q quits Verity. In About, focus or hover over the animated iruixos box and activate it to visit [iruixos.com](https://iruixos.com). Reduced motion keeps the box still.
+- Choose System, Light or Dark. Use Tab, Shift+Tab, Space and Enter to navigate. Escape dismisses the panel. F5 checks releases, Ctrl+, opens settings, Ctrl+W closes the window, and Ctrl+Q quits Verity. In About, focus or hover over the animated iruixos box and activate it to visit [iruixos.com](https://iruixos.com). The box stays still when the desktop requests reduced motion.
 
 ![Management window with installation status and available actions](docs/images/manager.png)
 
-Screenshots show a test profile with real release metadata before Verity was published. “No release yet” means the stable feed is empty. A failed lookup is reported separately. Test installations and displayed versions are examples.
+Screenshots show example installations and releases in a private test profile.
+
+### Tray indicators
+
+![Normal Verity icon, orange update arrow and yellow attention triangle at common tray sizes on dark and light backgrounds](docs/images/tray-icons.png)
+
+| Icon | What to do |
+| --- | --- |
+| Verity mark | Open the panel to see the last check and individual release status. |
+| Orange up arrow | Review the available updates. Use **Update all** to review eligible copies together. |
+| Yellow caution sign | Open the panel to check for a separate review, failed action, missing tracked copy or settings warning. This indicator takes priority over the arrow. |
+
+The tooltip includes the number of updates and how many are ready. **View history** takes you to the newest unread failure. Expand a History entry with a click, Space or Enter to see the file path, verification result and any error. Opening a failed entry acknowledges its alert and preserves the record. A successful retry on that copy also clears the alert. Other warnings stay visible until handled.
 
 ## Choose who manages updates
 
@@ -68,7 +81,7 @@ Verity can replace an identified, compatible, user-owned AppImage in place. For 
 
 **Compare copies** appears when Verity finds multiple installations of the same application. Compare versions, editions, locations, owners and menu entries. Open the folder or Gear Lever to investigate. Choose **Track only this copy** to limit offers and reminders. For Verity itself, select **Track running copy**. These choices leave the files and launchers intact. **Track all copies** reverses the filter. If your chosen location disappears, Verity asks you to choose again. For duplicates outside the migration workflow, confirm which one you use, back up its data and use the original manager to remove the other.
 
-**Link update settings** in Settings to share checks with LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 or DiskLens 1.1.1. Review the initial settings. After linking, edits made in either app apply to both. Verity performs the automatic checks, so keep it running. Unlink before removing Verity to restore independent checks. [Read the coordination guide](docs/COORDINATION.md) for schedules, pauses and older versions.
+Expand the app under **Settings → Release channels and installations** and choose **Link settings** to share checks with LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 or DiskLens 1.1.1. Review the initial settings. After linking, edits made in either app apply to both. Verity performs the automatic checks, so keep it running. Unlink before removing Verity to restore independent checks. [Read the coordination guide](docs/COORDINATION.md) for schedules, pauses and older versions.
 
 **Pause** one app or all apps for 6 hours, 12 hours, one day, one week, two weeks, one calendar month or until manually resumed. **Keep this version** holds a particular installation until you choose **Resume updates**. Snoozing a reminder and ignoring an offered release are separate local controls.
 
