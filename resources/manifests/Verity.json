@@ -14,5 +14,9 @@
   {
     "raw": "{\n  \"app\": \"Verity\",\n  \"channel\": \"stable\",\n  \"expires\": 1814163716,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-0.1.3\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"Verity-0.1.3-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"8d3a59f239ef3f2a21c6cfc76c5c3da4f7a99c1c32616283187f3c3d1513b8b3\",\n      \"size\": 35813983\n    }\n  ],\n  \"version\": \"0.1.3\"\n}\n",
     "signature": "7a0f8b4c053d67b1c0738d7064aaa37cede748b8051d16df32ded64760b359e2671192bdaf1c1f5cac7daf7e63bb36338f156291c57ef9dd9a4e655e8c724809"
+  },
+  {
+    "raw": "{\n  \"app\": \"Verity\",\n  \"channel\": \"stable\",\n  \"expires\": 1814237624,\n  \"platform\": \"linux-appimage\",\n  \"schema\": 1,\n  \"tag\": \"release-0.1.4\",\n  \"targets\": [\n    {\n      \"edition\": \"x86_64\",\n      \"name\": \"Verity-0.1.4-x86_64.AppImage\",\n      \"revision\": 1,\n      \"sha256\": \"b56665a58b95ab453d6cadda07e53c1f789fce577b35948d2dda28e629eae9ee\",\n      \"size\": 36330079\n    }\n  ],\n  \"version\": \"0.1.4\"\n}\n",
+    "signature": "c8ac02d2b1291bec93a9405a422130ce6101920fd8e81cc0ec046b279597b52212cb27abfda093ff7d516990602a86bbf49d1a5f5595fe17c542af4d20481302"
   }
 ]

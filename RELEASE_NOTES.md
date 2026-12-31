@@ -1,33 +1,31 @@
-![Verity 0.1.4](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.4/docs/readme-header-0.1.4.png)
+![Verity 0.1.5](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.5/docs/readme-header-0.1.5.png)
 
-# Verity 0.1.4
+# Verity 0.1.5
 
-Stable · `release-0.1.4` · Linux x86-64
+Stable · `release-0.1.5` · Linux x86-64
 
-## Uninstall an app and keep a way back
+## Share update settings with Vocum 1.3.0
 
-Open **Applications**, select the copy of LinkWatch, Vocum or DiskLens you want to remove and choose **Uninstall…**. Quit the app first, including its tray process. Review the version, installation method, file paths and backup size before confirming.
+Verity now recognises the stable [Vocum 1.3.0 release](https://github.com/iruixos/Vocum/releases/tag/release-1.3.0) as a partner for shared update checks. You can change the release channel, schedule or pause in either app. Verity handles scheduled checks while the link is active. Installing an update still needs your approval.
 
-- **Keep settings and data** starts checked. When Verity can identify a private profile for a single installation, you can move the listed settings and data into the backup too. Shared and uncertain profiles stay in place.
-- **History → Backups** lists uninstall backups, even after you clear History. Choose **Restore…** to return an eligible AppImage and its files to their original locations. Verity checks the signed build again and refuses to overwrite anything.
-- **Gear Lever** removes eligible integrations through its own tools after Verity saves a verified copy. Use Gear Lever to integrate the saved image again. Packages, Flatpaks, unverified copies and Verity itself stay with their original installer.
+To link a compatible AppImage, open **Settings → Release channels and installations**, expand **Vocum** and choose **Link settings…**. Review the proposed choices and confirm. If you already linked Beta 16, that link carries over.
 
-Backups are private, local files. They still use disk space. [See exactly what moves and how to recover it](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/UNINSTALL.md).
+## Moving from the beta
 
-![Reviewing a LinkWatch uninstall with settings kept](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.4/docs/images/uninstall.png)
+- Open **Applications → Vocum** and check the installation path. Quit Vocum, including its tray process, before approving an update. Eligible portable and v3 AppImages keep their edition.
+- Moving from a linked beta to stable through Verity switches shared checks back to **Stable**. You can opt into previews again. Vocum keeps separate stable and beta profiles. Check your microphone, processing and startup choices the first time you open stable.
+- Gear Lever treats **Vocum Beta** and **Vocum** as different apps. Review those entries separately in Gear Lever. The system-libraries AppImage uses Vocum’s own updater. Native packages and Flatpaks stay with their package manager.
 
-## Button presses during refresh
+## Choosing a specific version
 
-An inventory refresh could interrupt a click while you were opening History or another page. Verity now lets the button press finish before it refreshes the view, including activation through assistive technology.
+**Choose version…** now includes Vocum 1.3.0 for eligible portable and v3 installations with current publisher verification. A manual choice stays on hold until you select **Resume updates** on that copy. Back up your data before downgrading.
 
-## Spectrum by default
+Verity also recognises all three signed Vocum 1.3.0 AppImages and the previous Verity 0.1.4 AppImage offline. Downloads still require a fresh release check.
 
-New profiles start with the iruixos **Spectrum** palette and **Purple** accent. Upgrading keeps your saved theme and accent. Spectrum now colours Verity’s logo in the panel, manager, window icons, tray and notifications. Selecting System, Light or Dark restores the original magenta-to-orange mark. Choose a theme under **Settings → General → Appearance**.
+## Installing or updating Verity
 
-## Installing or updating
+- **0.1.2 through 0.1.4 AppImage** — Choose **Check now**, then **Review** beside Verity. On eligible copies, confirm **Update and restart**.
+- **Earlier or externally managed installations** — Quit Verity. Replace the AppImage through its original installer or use the package manager that owns it.
+- **First installation** — Download `Verity-0.1.5-x86_64.AppImage`, `SHA256SUMS` and `SHA256SUMS.sig`. Verify the signature and checksum before running the AppImage.
 
-- **0.1.2 or 0.1.3 AppImage** — Choose **Check now**, then **Review** beside Verity. On eligible installations confirm **Update and restart**.
-- **0.1.0 or 0.1.1, or another installation method** — Quit Verity and update through the current installer. Replace an integrated AppImage in Gear Lever. Use your distribution’s package manager for native packages.
-- **First installation** — Download `Verity-0.1.4-x86_64.AppImage`, `SHA256SUMS` and `SHA256SUMS.sig`. Verify the signature and checksum before running the AppImage.
-
-[Installation](https://github.com/iruixos/Verity/blob/release-0.1.4/README.md#get-started) · [Verification](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/SECURITY.md#verify-a-release) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/COMPATIBILITY.md) · [Gear Lever](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/GEAR-LEVER.md)
+[Installation](https://github.com/iruixos/Verity/blob/release-0.1.5/README.md#get-started) · [Verification](https://github.com/iruixos/Verity/blob/release-0.1.5/docs/SECURITY.md#verify-a-release) · [Shared settings](https://github.com/iruixos/Verity/blob/release-0.1.5/docs/COORDINATION.md) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.5/docs/COMPATIBILITY.md)

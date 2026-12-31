@@ -490,11 +490,12 @@ pub fn audited_switch(i: &Image) -> bool {
         App::Vocum => {
             (!i.build.preview() && matches!(core, (1, 2, 3..=4)) && edition == "x86_64-v3")
                 || core == (1, 3, 0)
-                    && v.pre
-                        .as_str()
-                        .strip_prefix("beta.")
-                        .and_then(|n| n.parse::<u32>().ok())
-                        .is_some_and(|n| (12..=16).contains(&n))
+                    && (v.pre.is_empty()
+                        || v.pre
+                            .as_str()
+                            .strip_prefix("beta.")
+                            .and_then(|n| n.parse::<u32>().ok())
+                            .is_some_and(|n| (12..=16).contains(&n)))
                     && matches!(edition, "x86_64" | "x86_64-v3")
         }
         App::Verity => false,

@@ -458,13 +458,13 @@ static void exerciseLayout(Shell *s, const QString &theme) {
     const auto app = ui::val(row, "app");
     const auto version = app == "LinkWatch"  ? QString("1.1.2")
                          : app == "DiskLens" ? QString("1.1.1")
-                         : app == "Vocum"    ? QString("1.3.0-beta.16")
+                         : app == "Vocum"    ? QString("1.3.0")
                                              : ui::val(saved, "version");
     row["method"] = "AppImage · Verity";
     row["local"] = row["latest"] = version;
     row["pending"] = row["canUpdate"] = false;
     row["current"] = true;
-    row["channel"] = app == "Vocum" ? "Pre-release" : "Stable";
+    row["channel"] = "Stable";
     row["status"] = "Up to date";
     row["running"] = row["show"] = app == "LinkWatch" || app == "Vocum";
     current[i] = row;

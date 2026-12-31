@@ -118,6 +118,66 @@ mod tests {
     use super::*;
     use crate::{linux::Method, trust::bundled};
     #[test]
+    fn vocum_stable_preserves_edition_and_coordination() {
+        let catalog = Catalog::load(&Receipts::new());
+        let host = Platform {
+            arch: "x86_64".into(),
+            glibc: 39,
+            audio: true,
+            v3: true,
+            ..Default::default()
+        };
+        for edition in ["x86_64", "x86_64-v3", "x86_64-system-libs"] {
+            let image = |version: &str| {
+                let name = format!("Vocum-{version}-{edition}.AppImage");
+                bundled().values().find(|i| i.target.name == name).unwrap()
+            };
+            let stable = image("1.3.0");
+            let beta = image("1.3.0beta16");
+            assert!(beta.cooperates() && stable.cooperates());
+            let mut replacement = stable.clone();
+            replacement.target.sha256 = "ab".repeat(32);
+            assert!(!replacement.cooperates() && !audited_switch(&replacement));
+
+            let mut local = Instance::missing(App::Vocum);
+            local.method = Method::Standalone;
+            local.image = Some(beta.clone());
+            let choices = catalog.for_copy(&local, &host, false, 0);
+            if edition == "x86_64-system-libs" {
+                assert!(!audited_switch(stable));
+                assert!(choices.is_empty());
+                continue;
+            }
+            assert!(audited_switch(stable));
+            assert_eq!(choices.len(), 1);
+            assert_eq!(&choices[0].image, stable);
+            let expiry = choices[0].expires;
+            assert!(catalog.for_copy(&local, &host, false, expiry).is_empty());
+            let old_libc = Platform {
+                glibc: 38,
+                ..host.clone()
+            };
+            assert!(catalog.for_copy(&local, &old_libc, false, 0).is_empty());
+            let baseline = Platform {
+                v3: false,
+                ..host.clone()
+            };
+            assert_eq!(
+                catalog.for_copy(&local, &baseline, false, 0).len(),
+                usize::from(edition == "x86_64")
+            );
+            local.image = Some(stable.clone());
+            assert!(catalog.for_copy(&local, &host, false, 0).is_empty());
+            assert!(
+                catalog
+                    .for_copy(&local, &host, true, 0)
+                    .iter()
+                    .any(|c| &c.image == beta)
+            );
+        }
+    }
+
+    #[test]
     fn picker_only_returns_audited_in_channel_same_edition_images() {
         let catalog = Catalog::load(&Receipts::new());
         let host = Platform {

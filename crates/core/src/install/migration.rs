@@ -25,8 +25,8 @@ pub fn external(i: &Instance) -> bool {
     i.installed() && i.app != App::Verity && i.method != Method::Managed
 }
 
-/// The native Vocum stable line ships the v3 image. The regular CPU, GPU
-/// and PipeWire gates still apply. No conversion between AppImage editions.
+/// Native Vocum 1.3.0 and the previews use the baseline x86-64 build.
+/// Older stable packages retain the v3 mapping. AppImages keep their edition.
 pub(crate) fn edition(i: &Instance) -> Result<&str> {
     ensure!(
         external(i) && i.build.is_some() && i.identity.is_some(),
@@ -40,11 +40,15 @@ pub(crate) fn edition(i: &Instance) -> Result<&str> {
             .target
             .edition),
         (App::Vocum, Method::Pacman | Method::Rpm) if i.architecture == "x86_64" => {
-            Ok(if i.build.as_ref().is_some_and(|b| b.preview()) {
-                "x86_64"
-            } else {
-                "x86_64-v3"
-            })
+            let build = i.build.as_ref().context("Version unavailable")?;
+            let v = &build.version;
+            Ok(
+                if build.preview() || (v.major, v.minor, v.patch) == (1, 3, 0) {
+                    "x86_64"
+                } else {
+                    "x86_64-v3"
+                },
+            )
         }
         (App::DiskLens, Method::Manual) if i.image.is_none() && i.architecture == "x86_64" => {
             Ok("x86_64")
@@ -645,6 +649,33 @@ mod tests {
                 )
                 .unwrap();
                 assert!(profile(&paths, &s).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn vocum_native_stable_migrates_only_to_the_matching_baseline_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::sandbox(dir.path());
+        let (mut s, _) = source(&paths);
+        s.app = App::Vocum;
+        s.architecture = "x86_64".into();
+        s.image = None;
+        s.build = Some(s.app.parse_version("1.3.0", 1).unwrap());
+        for method in [Method::Pacman, Method::Rpm] {
+            s.method = method;
+            assert_eq!(edition(&s).unwrap(), "x86_64");
+            assert_eq!(
+                profile(&paths, &s).unwrap(),
+                [paths.config.join("Vocum/Vocum.conf")]
+            );
+            for target in bundled().values().filter(|i| i.app == s.app) {
+                assert_eq!(
+                    compatible(&s, target).is_ok(),
+                    target.target.name == "Vocum-1.3.0-x86_64.AppImage",
+                    "unexpected migration decision for {}",
+                    target.target.name
+                );
             }
         }
     }

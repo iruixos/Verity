@@ -1,8 +1,20 @@
 # Linux compatibility
 
-**Qualification date 30 December 2026 · Verity 0.1.4 · x86-64**
+**Qualification date 30 December 2026 · Verity 0.1.5 · x86-64**
 
 “Tested” covers the specific scenario shown in the table. “Partial” means only the listed components were exercised. “Untested” means a proposed route only. A successful package extraction does not establish installation, upgrade or removal on the host. No complete distribution and physical desktop combination has received unrestricted end-to-end certification.
+
+## Verity 0.1.5
+
+| Environment or operation | Status | Scope |
+| --- | --- | --- |
+| Vocum 1.3.0 stable | Tested in isolation | Public feed and verified portable download. Local signed Beta 16 portable and v3 and 1.2.4 v3 upgrades to stable, downgrade holds after restart, explicit version changes, damaged downloads, uninstall and restore. |
+| Shared choices | Tested in isolation | Rust and the update modules from Vocum stable and Beta 16, LinkWatch 1.1.2 and DiskLens 1.1.1. Both directions, pauses, stale saves and version holds. |
+| Desktop and presentation | Tested in isolation | Qt 6.4.2 and 6.12.1 builds. Temporary profiles, scaled layouts, KWin Wayland, tray activation and recovery from a failed restart. |
+| Gear Lever 4.6.2 | Partial | Real Flatpak in separate offline homes. Replacement, rollback and removal with matching identities. Vocum Beta and Vocum have different names, so an in-place switch between them is unavailable. |
+| Native Vocum installation | Partial | The migration planner selects portable for verified 1.3.0 x86-64 pacman and RPM packages. Actual native profile migration remains untested. Removal stays with the package manager. |
+| Verity 0.1.4 → 0.1.5 | Pending publication for the live path | Offline checks are separate from downloading the final release through GitHub. |
+| Full physical desktops, immutable systems and network homes | Untested for 0.1.5 | See the distribution and desktop tables for earlier, narrower tests. |
 
 ## Verity 0.1.4
 
@@ -16,7 +28,7 @@
 | Debian 12 and Fedora 44 | Tested in isolation | Local APT and DNF5 transactions, package ownership, verification, unprivileged X11 launch, reinstall and removal in diskless guests. Full distribution desktops remain untested. |
 | Arch package on CachyOS | Partial | Local package build, metadata, archive inventory and executable in an isolated test session. Clean physical Arch and derivative installations remain untested. |
 | Plasma on a physical system, other desktop shells, immutable hosts, non-local home directories | Untested for 0.1.4 | Use the distribution and desktop tables below as guidance. A missing tray falls back to the manager. System and package-owned files remain with their owners. |
-| Public 0.1.3 → 0.1.4 upgrade | Pending publication | Local signed delivery can be rehearsed offline. A live upgrade requires a published release. |
+| Public 0.1.3 → 0.1.4 upgrade | Tested in isolation | Standalone and Gear Lever copies found, downloaded and verified the release, reopened the manager with one tray icon and retained the previous image and preferences. |
 
 ## Verity 0.1.3
 

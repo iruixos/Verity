@@ -545,6 +545,108 @@ fn signed_peer_round_trips() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "needs signed Vocum 1.3.0, Beta 16 and 1.2.4 fixtures"]
+fn vocum_stable_round_trips() -> Result<()> {
+    use verity_core::coordination::Policy;
+    let root =
+        PathBuf::from(env::var_os("VERITY_TEST_ARTIFACTS").context("set VERITY_TEST_ARTIFACTS")?);
+    let stable = root.join("stable");
+    let app = App::Vocum;
+    for (beta, edition) in [(true, "x86_64"), (true, "x86_64-v3"), (false, "x86_64-v3")] {
+        let home = tempfile::tempdir()?;
+        let paths = private_paths(home.path());
+        let mut test = Test {
+            app,
+            local: Local::read(paths.clone()).0,
+            host: Platform {
+                arch: "x86_64".into(),
+                glibc: if beta { 39 } else { 44 },
+                v3: edition.ends_with("-v3"),
+                nvidia: !beta,
+                audio: true,
+                extract: true,
+                ..Default::default()
+            },
+            index: linux::known_index(&Default::default()),
+            github: Github {
+                client: if beta {
+                    staged_release(&root, app, "beta-1.3.0-16")?
+                } else {
+                    LocalRelease::read(&root, "vocum")?
+                },
+                cache: Cache::default(),
+            },
+        };
+        let mut policy = test.local.policy(app).clone();
+        policy.linked = true;
+        policy.interval = 12;
+        policy.automatic = true;
+        policy.include_prereleases = beta;
+        test.local.save_policy(policy)?;
+        let prev = test.plan(edition)?;
+        assert_eq!(test.apply(&prev, false), "Installed");
+        let dest = &prev.destination;
+        let fingerprint = || linux::fingerprint(&mut fs::File::open(dest)?);
+        let original = fingerprint()?;
+        let launch = fs::read(paths.launcher(app))?;
+        let stable_profile = paths.config.join("Vocum/Vocum.conf");
+        let beta_profile = paths.config.join("Vocum/VocumBeta.conf");
+        verity_core::state::create_file(&stable_profile, b"stable", 0o600)?;
+        verity_core::state::create_file(&beta_profile, b"beta", 0o600)?;
+        let target = staged_release(&stable, app, "release-1.3.0")?;
+        let older = std::mem::replace(&mut test.github.client, target);
+        let plan = test.plan(edition)?;
+        assert!(plan.image.cooperates() && !plan.image.build.preview() && !plan.new_install());
+        assert_eq!(&plan.destination, dest);
+        test.github.client.corrupt = true;
+        assert_eq!(test.apply(&plan, false), "Failed");
+        assert_eq!(fingerprint()?, original);
+        assert_eq!(Policy::read(&paths, app)?.include_prereleases, beta);
+        test.github.client.corrupt = false;
+        assert_eq!(test.apply(&plan, false), "Updated");
+        assert_eq!(fingerprint()?, plan.image.target.sha256);
+        let mut synced = Policy::read(&paths, app)?;
+        assert!(synced.linked && synced.automatic && !synced.include_prereleases);
+        assert!(!synced.held(dest) && !test.local.settings.apps[&app].previews);
+        assert_eq!(synced.interval, 12);
+        let latest = std::mem::replace(&mut test.github.client, older);
+        if beta {
+            assert!(test.choose().is_err());
+            synced.include_prereleases = true;
+            test.local.save_policy(synced)?;
+        }
+        let down = test.choose()?;
+        assert!(down.downgrade() && down.selected());
+        assert_eq!(test.apply(&down, false), "Downgraded");
+        assert_eq!(fingerprint()?, original);
+        assert!(Policy::read(&paths, app)?.held(dest));
+        test.github.client = latest;
+        test.local = Local::read(paths.clone()).0;
+        test.local.apply_channels();
+        let paused = test.plan(edition)?;
+        assert_eq!(test.apply(&paused, false), "Failed");
+        assert_eq!(fingerprint()?, original);
+        test.resume(dest)?;
+        let specific = test.choose()?;
+        assert!(specific.selected() && !specific.downgrade());
+        assert_eq!(specific.image, plan.image);
+        assert_eq!(test.apply(&specific, false), "Switched");
+        assert!(Policy::read(&paths, app)?.held(dest));
+        test.resume(dest)?;
+        assert_eq!(fingerprint()?, plan.image.target.sha256);
+        assert_eq!(launch, fs::read(paths.launcher(app))?);
+        let last = Policy::read(&paths, app)?;
+        assert!(!last.include_prereleases && !last.held(dest) && last.interval == 12);
+        assert_eq!(fs::read(stable_profile)?, b"stable");
+        assert_eq!(fs::read(beta_profile)?, b"beta");
+        println!(
+            "PASS Vocum {edition} beta={beta} · verified signature, refused corrupted payload, upgraded, downgraded, held, resumed, selected 1.3.0 and preserved launcher"
+        );
+    }
+    Ok(())
+}
+
 // This fixture uses the installed Flatpak in a separate mount namespace.
 // Only the harness may provision its three initial entries, never a user's
 // real Gear Lever library.
@@ -911,7 +1013,14 @@ fn authenticated_uninstall_and_restore() -> Result<()> {
         ),
         (App::DiskLens, "release-1.1.1", "iruixos-disklens.conf"),
         (App::Vocum, "beta-1.3.0-16", "Vocum/VocumBeta.conf"),
+        (App::Vocum, "release-1.3.0", "Vocum/Vocum.conf"),
     ] {
+        let stable = root.join("stable");
+        let fixtures = if app == App::Vocum && tag == "release-1.3.0" {
+            &stable
+        } else {
+            &root
+        };
         let home = tempfile::tempdir()?;
         let paths = private_paths(home.path());
         let mut test = Test {
@@ -930,14 +1039,14 @@ fn authenticated_uninstall_and_restore() -> Result<()> {
             },
             index: linux::known_index(&Default::default()),
             github: Github {
-                client: staged_release(&root, app, tag)?,
+                client: staged_release(fixtures, app, tag)?,
                 cache: Cache::default(),
             },
         };
         let mut p = test.local.policy(app).clone();
         p.linked = true;
         p.automatic = true;
-        p.include_prereleases = app == App::Vocum;
+        p.include_prereleases = app.parse_tag(tag)?.preview();
         test.local.save_policy(p)?;
         let plan = test.plan("x86_64")?;
         assert_eq!(test.apply(&plan, false), "Installed");
@@ -946,6 +1055,16 @@ fn authenticated_uninstall_and_restore() -> Result<()> {
         let launch = fs::read(paths.launcher(app))?;
         let profile = paths.config.join(settings);
         state::create_file(&profile, b"test profile", 0o600)?;
+        let other_profile = (app == App::Vocum).then(|| {
+            paths.config.join(if plan.image.build.preview() {
+                "Vocum/Vocum.conf"
+            } else {
+                "Vocum/VocumBeta.conf"
+            })
+        });
+        if let Some(other) = &other_profile {
+            state::create_file(other, b"other channel", 0o600)?;
+        }
         let original_policy = Policy::read(&paths, app)?;
         for archive in [false, true] {
             let all = linux::discover(&paths, &test.local.settings, &test.index, false);
@@ -964,6 +1083,9 @@ fn authenticated_uninstall_and_restore() -> Result<()> {
             assert_eq!(removed.outcome, "Uninstalled");
             assert!(!path.exists() && !paths.icon(app).exists() && !paths.launcher(app).exists());
             assert_eq!(profile.exists(), !archive);
+            if let Some(other) = &other_profile {
+                assert_eq!(fs::read(other)?, b"other channel");
+            }
             test.local = Local::read(paths.clone()).0;
             test.index = linux::known_index(&test.local.receipts);
             let all = linux::discover(&paths, &test.local.settings, &test.index, false);
@@ -980,6 +1102,9 @@ fn authenticated_uninstall_and_restore() -> Result<()> {
             assert_eq!(fs::read(paths.launcher(app))?, launch);
             assert_eq!(fs::read(paths.icon(app))?, app.icon());
             assert_eq!(fs::read(&profile)?, b"test profile");
+            if let Some(other) = &other_profile {
+                assert_eq!(fs::read(other)?, b"other channel");
+            }
             assert_eq!(Policy::read(&paths, app)?, original_policy);
             assert!(
                 uninstall::backups(&paths)?["entries"]
@@ -988,7 +1113,7 @@ fn authenticated_uninstall_and_restore() -> Result<()> {
                     .is_empty()
             );
             println!(
-                "PASS {} · managed install → uninstall → offline restart → restore · archive_profile={archive}",
+                "PASS {} {tag} · managed install → uninstall → offline restart → restore · archive_profile={archive}",
                 app.name()
             );
         }

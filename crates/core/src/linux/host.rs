@@ -309,6 +309,12 @@ pub fn requirements(app: App, version: &semver::Version, edition: &str) -> &'sta
         App::DiskLens => {
             "Requires glibc 2.39+, working Landlock ABI 3+, seccomp, Fontconfig and desktop graphics. The optional admin helper is left alone."
         }
+        App::Vocum if version == &semver::Version::new(1, 3, 0) && edition == "x86_64" => {
+            "Recommended for new installs. Requires glibc 2.39+, PipeWire, WirePlumber and desktop graphics. Cadence can run on the CPU. Temporal requires NVIDIA CUDA."
+        }
+        App::Vocum if version == &semver::Version::new(1, 3, 0) && edition == "x86_64-v3" => {
+            "For existing v3 installations. Verity checks for an x86-64-v3 CPU, glibc 2.39+, PipeWire and WirePlumber. Cadence can run on the CPU. Temporal requires NVIDIA CUDA."
+        }
         App::Vocum if (version.major, version.minor) >= (1, 3) => {
             "Requires PipeWire with WirePlumber and desktop graphics. Temporal needs a supported CUDA driver."
         }

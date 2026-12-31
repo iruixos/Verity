@@ -1,3 +1,13 @@
+# Verity 0.1.5
+
+30 December 2026 · Linux x86-64
+
+- Link Verity with Vocum 1.3.0 stable to share the release channel, check schedule and pauses. Links with Beta 16 still work.
+- Recognise all three signed Vocum 1.3.0 AppImages offline. The system-libraries edition continues to use Vocum’s own updater.
+- Choose the matching portable or v3 edition of Vocum 1.3.0 when switching versions. A manual selection stays on hold until you resume updates.
+- Offer the portable edition when migrating a verified x86-64 Vocum 1.3.0 pacman or RPM installation. The original package stays with its package manager.
+- Recognise the signed Verity 0.1.4 AppImage offline.
+
 # Verity 0.1.4
 
 30 December 2026 · Linux x86-64

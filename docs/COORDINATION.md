@@ -2,7 +2,7 @@
 
 ## Set up a link
 
-Open **Settings → Release channels and installations**, expand the app and select **Link settings**. Review the proposed schedule and release channel first. Linking is optional. The first cooperating AppImages are LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 and DiskLens 1.1.1. Link each app separately. Keep Verity running while links are active, or enable startup at login.
+Open **Settings → Release channels and installations**, expand the app and select **Link settings**. Review the proposed schedule and release channel first. Linking is optional. Cooperating AppImages include LinkWatch 1.1.2, Vocum 1.3.0 (stable or Beta 16) and DiskLens 1.1.1. Link each app separately. Keep Verity running while links are active, or enable startup at login.
 
 ![Shared update controls in the native settings window](images/linked-settings.png)
 
@@ -17,6 +17,14 @@ Open **Settings → Release channels and installations**, expand the app and sel
 Use the **Release channels and installations** link under Settings to find all app controls together. On narrow windows use the Settings section menu.
 
 ![Settings sections with one icon per application group](images/settings-channels.png)
+
+## Vocum 1.3.0
+
+Stable and Beta 16 share update choices when linked. Updating a linked preview to stable through Verity clears the shared preview preference. To receive previews again, turn them on in either app. Ending a pause and releasing a hold are separate choices.
+
+Vocum stores audio preferences separately in `Vocum/Vocum.conf` for stable and `Vocum/VocumBeta.conf` for beta under your configuration directory. Verity leaves both files in place when switching versions. Check audio and login settings when you first open a different profile.
+
+Portable and v3 copies keep their edition. The system-libraries edition can participate in a link and uses Vocum’s own updater for installation. [Gear Lever](GEAR-LEVER.md) treats Vocum Beta and Vocum as different entries. It cannot replace one with the other in place through Verity.
 
 ## Moving between versions
 

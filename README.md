@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/readme-header-0.1.4.png" alt="Verity 0.1.4" width="100%" />
+  <img src="docs/readme-header-0.1.5.png" alt="Verity 0.1.5" width="100%" />
 </h1>
 
 <p align="center">
@@ -19,26 +19,26 @@
 
 Verity checks [LinkWatch](https://github.com/iruixos/LinkWatch), [Vocum](https://github.com/iruixos/Vocum), [DiskLens](https://github.com/iruixos/DiskLens) and itself for new releases. Review a single update, approve several together or install a missing app.
 
-**Stable · 0.1.4 · Linux x86-64**
+**Stable · 0.1.5 · Linux x86-64**
 
-Select an app in **Applications** to [uninstall a verified copy](#uninstall-and-restore) and keep a private backup. New profiles open in Spectrum with a Purple accent. Upgrades preserve your appearance settings.
+**New in 0.1.5** — [Link Vocum 1.3.0](docs/COORDINATION.md) to share update checks with Verity. The version chooser now includes the stable portable and v3 editions. Moving from Beta 16? Vocum keeps separate audio profiles, so check your microphone settings when you open stable.
 
 [Get started](#get-started) · [Updating Verity](#updating-verity) · [Release notes](RELEASE_NOTES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Security](docs/SECURITY.md) · [Build and packaging](docs/PACKAGING.md)
 
 ## Get started
 
-The primary download is **`Verity-0.1.4-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.4` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
+The primary download is **`Verity-0.1.5-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.5` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
 
 1. Download the AppImage, `SHA256SUMS` and `SHA256SUMS.sig` into an empty folder.
 2. Verify the [publisher signature and the exact file](docs/SECURITY.md#verify-a-release). A checksum alone is insufficient.
 3. From that folder, run as your regular desktop user.
 
 ```sh
-chmod u+x ./Verity-0.1.4-x86_64.AppImage
-./Verity-0.1.4-x86_64.AppImage
+chmod u+x ./Verity-0.1.5-x86_64.AppImage
+./Verity-0.1.5-x86_64.AppImage
 ```
 
-No FUSE support? Run `./Verity-0.1.4-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
+No FUSE support? Run `./Verity-0.1.5-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
 
 **Optional desktop shortcut** — In Settings, choose **Application menu → Add** and review the paths. Remove the shortcut before moving the image to a different path. Start at login is separate and off by default. Enable it from the copy you want to keep, after moving or integrating the AppImage. If the desktop has no tray, reopen the image or shortcut to reach the running instance.
 
@@ -110,7 +110,7 @@ Verity can replace an identified, compatible, user-owned AppImage in place. For 
 
 **Compare copies** appears when Verity finds multiple installations of the same application. Compare versions, editions, locations, owners and menu entries. Open the folder or Gear Lever to investigate. Choose **Track only this copy** to limit offers and reminders. For Verity itself, select **Track running copy**. These choices leave the files and launchers intact. **Track all copies** reverses the filter. If your chosen location disappears, Verity asks you to choose again. For duplicates outside the migration workflow, select **Uninstall…** on an eligible copy or use its original installer.
 
-Expand the app under **Settings → Release channels and installations** and choose **Link settings** to share checks with LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 or DiskLens 1.1.1. Review the initial settings. After linking, edits made in either app apply to both. Verity performs the automatic checks, so keep it running. Unlink before removing Verity to restore independent checks. [Read the coordination guide](docs/COORDINATION.md) for schedules, pauses and older versions.
+Expand the app under **Settings → Release channels and installations** and choose **Link settings** to share checks with LinkWatch 1.1.2, Vocum 1.3.0 (stable or Beta 16) or DiskLens 1.1.1. Review the initial settings. After linking, edits made in either app apply to both. Verity performs the automatic checks, so keep it running. Unlink before removing Verity to restore independent checks. [Read the coordination guide](docs/COORDINATION.md) for schedules, pauses and older versions.
 
 **Pause** one app or all apps for 6 hours, 12 hours, one day, one week, two weeks, one calendar month or until manually resumed. **Keep this version** holds a particular installation until you choose **Resume updates**. Snoozing a reminder and ignoring an offered release are separate local controls.
 

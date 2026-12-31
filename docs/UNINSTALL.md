@@ -1,6 +1,6 @@
 # Uninstall and restore
 
-Verity 0.1.4 can remove one verified copy of LinkWatch, Vocum or DiskLens at a time. You can use this without first installing a replacement. For a change of installation method, see [Migration](MIGRATION.md).
+Verity 0.1.5 can remove one verified copy of LinkWatch, Vocum or DiskLens at a time. You can use this without first installing a replacement. For a change of installation method, see [Migration](MIGRATION.md).
 
 ## Remove one copy
 

@@ -215,7 +215,11 @@ impl Image {
         match self.app {
             App::DiskLens => base == (1, 1, 1) && v.pre.is_empty(),
             App::LinkWatch => base == (1, 1, 2) && v.pre.is_empty(),
-            App::Vocum => base == (1, 3, 0) && v.pre.as_str() == "beta.16",
+            App::Vocum => {
+                base == (1, 3, 0)
+                    && (v.pre.as_str() == "beta.16"
+                        || v.pre.is_empty() && bundled().get(&self.target.sha256) == Some(self))
+            }
             App::Verity => false,
         }
     }
@@ -312,12 +316,12 @@ mod tests {
     use super::*;
     #[test]
     fn shipped_proofs() {
-        assert_eq!(bundled().len(), 139);
+        assert_eq!(bundled().len(), 143);
         let previous =
-            &bundled()["8d3a59f239ef3f2a21c6cfc76c5c3da4f7a99c1c32616283187f3c3d1513b8b3"];
+            &bundled()["b56665a58b95ab453d6cadda07e53c1f789fce577b35948d2dda28e629eae9ee"];
         assert_eq!(previous.app, App::Verity);
-        assert_eq!(previous.build.label(), "0.1.3");
-        assert_eq!(bundled().values().filter(|i| i.cooperates()).count(), 7);
+        assert_eq!(previous.build.label(), "0.1.4");
+        assert_eq!(bundled().values().filter(|i| i.cooperates()).count(), 10);
         let a = App::LinkWatch;
         let mut p = serde_json::from_str::<Vec<Proof>>(a.manifests())
             .unwrap()

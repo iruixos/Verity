@@ -19,7 +19,7 @@ VERITY_ISOLATED_PORTAL=1 dbus-run-session -- python3 -IB tests/appearance.py "$P
 
 Use the Qt Test driver strictly in a disposable profile. It is excluded from the normal release. The portable signature tests use disposable identities and deliberately tampered data. The appearance tests need dbus-python and PyGObject in an isolated session. They exercise both Settings portal variants, change events and local overrides.
 
-For the coordination test, point `VERITY_PEER_SOURCES` at a parent containing the reviewed `LinkWatch`, `DiskLens` and `Vocum-beta` source trees. Each needs its matching `packaging/updater/coordination.py`. Use a real known package-owned path for the ownership test inside a disposable distribution root.
+For the coordination test, point `VERITY_PEER_SOURCES` at a parent containing the reviewed `LinkWatch`, `DiskLens`, `Vocum` (1.3.0 stable) and `Vocum-beta` (Beta 16) source trees. Each needs its matching `packaging/updater/coordination.py`. Include the original `packaging/updater/supervisor.py` files used by the companion tests. Use a real known package-owned path for the ownership test inside a disposable distribution root.
 
 ```sh
 cargo test --locked -p verity-core --test peers -- --ignored --nocapture
@@ -36,6 +36,7 @@ For local transaction rehearsals set `VERITY_TEST_ARTIFACTS` to a directory of v
 | `vocum-old`, `vocum`, `vocum-preview` | Vocum 1.2.3, 1.2.4 and 1.3.0 Beta 15 |
 | `vocum-1.2.0`, `vocum-1.2.1`, `vocum-1.2.2` | Historical Vocum v3 images and published checksums |
 | `LinkWatch`, `DiskLens`, `Vocum` | Signed upload sets for 1.1.2, 1.1.1 and 1.3.0 Beta 16, respectively |
+| `stable/Vocum` | Signed 1.3.0 stable upload set with all three AppImages, inventories and signatures |
 
 ```sh
 cargo test --locked -p verity-core --test rehearse -- --ignored --nocapture
@@ -43,7 +44,7 @@ python3 -IB tests/ui.py target/debug/verity "$shots" --fixtures "$VERITY_TEST_AR
 python3 -IB tests/ui.py target/debug/verity "$shots" --fixtures "$VERITY_TEST_ARTIFACTS" --installed --offline
 ```
 
-The offline tests exercise real signatures with a local transport. To test [Gear Lever](GEAR-LEVER.md), run `python3 -IB tests/gear.py` with the same verified fixtures. This requires the audited system Flatpak, bubblewrap and an unprivileged session with user namespaces. The harness creates a private home and session bus and uses read-only runtime mounts. It seeds empty profiles, then checks real manager upgrades and downgrades, launcher identity, backups, version holds, migration and separately confirmed manager removal for all three apps.
+The Vocum rehearsal upgrades Beta 16 portable and v3 and 1.2.4 v3 to stable, rejects damaged payloads, moves backwards, reopens state and verifies the hold. It also checks profile separation and explicit selection of 1.3.0. The offline tests exercise real signatures with a local transport. To test [Gear Lever](GEAR-LEVER.md), run `python3 -IB tests/gear.py` with the same verified fixtures. This requires the audited system Flatpak, bubblewrap and an unprivileged session with user namespaces. The harness creates a private home and session bus and uses read-only runtime mounts. It seeds empty profiles, then checks real manager upgrades and downgrades, launcher identity, backups, version holds, migration and separately confirmed manager removal for all three apps.
 
 These tests exercise verified bytes without launching the installed images. The rehearsals simulate supported hardware to cover the transaction logic. Assets and time-limited evidence can age. An expired authorization must fail. Refresh the fixtures after reviewing the release evidence. Never turn off verification to pass a test.
 
@@ -73,7 +74,7 @@ This exercise checks that Applications, About and the panel fit at normal size w
 
 Use a dedicated offline test root or VM. For X11 provide Xvfb, Openbox, xdotool, X11 utilities and trayer or stalonetray. In that root, set `VERITY_ISOLATED_X11=1` and run `python3 -IB tests/x11.py /absolute/path/to/verity --edge bottom`. Repeat with top, left, right and none. Pass the absolute AppImage path to test extraction. In a guest with real FUSE use `--fuse` to require and observe a mount.
 
-For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.4-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
+For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.5-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
 
 The AppImage pass also points a temporary login shortcut at a missing file in the test home. It checks Cancel, session dismissal, reviewed repair, reviewed opt-out and the ordinary startup switch. The Rust tests cover stale entries, changed settings, symlinks and a changed running AppImage. The desktop-entry test validates native desktop actions and the portable launcher separately.
 
@@ -96,7 +97,7 @@ python3 -IB tests/ui.py target/debug/verity "$shots/uninstall" --fixtures "$VERI
 python3 -IB tests/gear.py --uninstall
 ```
 
-Use `VERITY_TEST_UNINSTALL=/path/to/fixtures bash tests/wayland.sh /new/log/directory /absolute/path/to/Verity-0.1.4-x86_64.AppImage` for the release binary in a private KWin environment. This drives the real controls through AT-SPI and restarts between uninstall and restore. The offscreen driver also forces an inventory refresh between mouse press and release, then repeats with an animated button press. Include the system-Qt LinkWatch 1.1.2 image and its publisher proof in `LinkWatch/` inside the fixture directory.
+Use `VERITY_TEST_UNINSTALL=/path/to/fixtures bash tests/wayland.sh /new/log/directory /absolute/path/to/Verity-0.1.5-x86_64.AppImage` for the release binary in a private KWin environment. This drives the real controls through AT-SPI and restarts between uninstall and restore. The offscreen driver also forces an inventory refresh between mouse press and release, then repeats with an animated button press. Include the system-Qt LinkWatch 1.1.2 image and its publisher proof in `LinkWatch/` inside the fixture directory.
 
 Test all three companions with their profiles retained and archived. Reopen local state offline and verify application, menu, icon, settings, both LinkWatch databases and sidecars where applicable. Test stale consent, active locks, another copy, edited or shared launchers, tampered records, changed bytes, an occupied destination and failure after earlier successful moves. Clearing History must preserve the backup. The Gear Lever scenario checks that ambiguous duplicates are refused, the manager performs removal and a verified private copy remains.
 

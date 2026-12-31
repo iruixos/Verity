@@ -32,6 +32,16 @@ supervisor.Session((os.dup(0),os.dup(1)),target,dict(version='1.0.0',revision=1)
 #[test]
 #[ignore = "Requires the reviewed LinkWatch, Vocum beta and DiskLens trees in VERITY_PEER_SOURCES"]
 fn bidirectional_preferences() -> Result<()> {
+    check_preferences("Vocum-beta")
+}
+
+#[test]
+#[ignore = "Requires the reviewed LinkWatch, Vocum stable and DiskLens trees in VERITY_PEER_SOURCES"]
+fn bidirectional_preferences_stable() -> Result<()> {
+    check_preferences("Vocum")
+}
+
+fn check_preferences(vocum: &str) -> Result<()> {
     let source =
         PathBuf::from(env::var_os("VERITY_PEER_SOURCES").context("Set VERITY_PEER_SOURCES")?)
             .canonicalize()?;
@@ -53,7 +63,7 @@ fn bidirectional_preferences() -> Result<()> {
     let mut global = Policy::new(App::Verity);
     for (a, folder) in [
         (App::LinkWatch, "LinkWatch"),
-        (App::Vocum, "Vocum-beta"),
+        (App::Vocum, vocum),
         (App::DiskLens, "DiskLens"),
     ] {
         let library = source.join(folder).join("packaging/updater");

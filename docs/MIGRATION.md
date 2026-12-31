@@ -18,6 +18,8 @@ This is the default. Verity keeps checking releases for the detected installatio
 
 ## What happens to my settings?
 
+For a verified x86-64 Vocum 1.3.0 pacman or RPM package, the migration review selects the baseline portable AppImage. The older 1.2.4 package maps to v3. Existing AppImages retain their signed edition. Switching from a beta to stable changes profiles and is separate from installation migration.
+
 Verity uses a new installation that reads the **same** profile. It never opens a settings or database file to merge or rewrite it. It does not copy credentials. The locations below use the normal defaults for `XDG_CONFIG_HOME` and `XDG_STATE_HOME`. The review displays the resolved paths.
 
 | Source with an audited profile | Shared data | Original removal |

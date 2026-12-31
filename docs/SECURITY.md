@@ -4,7 +4,7 @@
 
 Use an independently trusted copy of the [Verity public key](../packaging/updater/public.pem) and OpenSSL 3. Verify the key fingerprint through a trusted channel before relying on a download. A key and checksum fetched from the same untrusted location as the file cannot establish its origin by themselves.
 
-The SHA-256 of the DER SubjectPublicKeyInfo for 0.1.4 is **`3431e440efb491be90568e15ff2c29f84572f0b9519ef1aa86b44b0033c35e08`**.
+The SHA-256 of the DER SubjectPublicKeyInfo for 0.1.5 is **`3431e440efb491be90568e15ff2c29f84572f0b9519ef1aa86b44b0033c35e08`**.
 
 In a clean folder containing your download, `SHA256SUMS` and `SHA256SUMS.sig`, set `key` to the public key path. Run the following steps. Stop on any error or fingerprint mismatch.
 
