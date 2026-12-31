@@ -4,7 +4,7 @@
 
 Use an independently trusted copy of the [Verity public key](../packaging/updater/public.pem) and OpenSSL 3. Verify the key fingerprint through a trusted channel before relying on a download. A key and checksum fetched from the same untrusted location as the file cannot establish its origin by themselves.
 
-The SHA-256 of the DER SubjectPublicKeyInfo for 0.1.3 is **`3431e440efb491be90568e15ff2c29f84572f0b9519ef1aa86b44b0033c35e08`**.
+The SHA-256 of the DER SubjectPublicKeyInfo for 0.1.4 is **`3431e440efb491be90568e15ff2c29f84572f0b9519ef1aa86b44b0033c35e08`**.
 
 In a clean folder containing your download, `SHA256SUMS` and `SHA256SUMS.sig`, set `key` to the public key path. Run the following steps. Stop on any error or fingerprint mismatch.
 
@@ -52,6 +52,12 @@ The new release must be strictly newer, match the reviewed edition and channel, 
 - **If the new program exits early**, the helper tries to restore the previous signed copy through the same method and reopen it once. A failed startup prevents repeated offers of that digest. No automatic rollback runs over an active or unrecognized image.
 - **If the desktop stops the helper or power is lost**, reopen the same path and inspect History. Recovery checks the recorded file identities and signatures against what is now running. It can recognize a completed exchange or discard the exact uncommitted temporary file. It cannot authorize another install. Preserve the backup and restart record if the state is unclear. Use your original manager or a separately verified download for manual recovery.
 
+## Uninstall backups
+
+[Uninstall and restore](UNINSTALL.md) are local, single-copy actions. They cannot target Verity, native packages, Flatpaks, unknown owners or active companions. For direct moves the reviewed original must be a regular, singly linked file belonging to the desktop user in a secure location. Recheck the installation, package ownership, locks and file identity before making changes. Never run code from a desktop entry or backup. The audited Gear Lever adapter owns its own removal step.
+
+The private backup directory uses mode `0700`. Directly moved files and the saved Gear Lever image use `0600`. Profile backups can contain personal network history. Keep them private. The receipt checksum detects damage. It does not authenticate software. Restore also requires authenticated build evidence, original file identities, matching bytes and valid, unoccupied destinations. Verity re-derives the exact menu, icon, login and profile paths. Only the verified AppImage regains execution permission. Missing evidence, conflicts and incomplete moves require review.
+
 ## Login shortcuts
 
 Startup is optional. Verity uses an XDG autostart desktop entry pointing to the outer AppImage or native executable. Choosing **×** only hides the current login notice for this session. It cannot hide a recovery or detached-image warning.
@@ -72,12 +78,13 @@ Default XDG paths are shown. An absolute XDG override takes precedence. Paths an
 | `~/.local/state/org.iruixos.verity/restart-v1-<path hash>.json` | Pending restart, backup identity, highest confirmed build and failed startup digest for this path |
 | `~/.local/state/org.iruixos.verity/coordination-v1/` | [Shared choices](COORDINATION.md) for cooperating applications |
 | `~/.cache/org.iruixos.verity/github-v1.json` | Optional cached API responses, validators and last-known release status |
+| `~/.local/state/org.iruixos.verity/uninstalled/` | Private uninstall backups and recovery records, separate from History and the download cache |
 | `~/.local/state/org.iruixos.verity/gear-lever/` | Verified prior images from reviewed Gear Lever changes and temporary transfer files |
 | `~/.local/share/org.iruixos.verity/apps/<slug>/<App>.AppImage` | New user-space installations |
 | `~/.local/share/applications/org.iruixos.verity.<slug>.desktop` | New app's launcher, paired with its matching SVG under `icons/hicolor/scalable/apps` in the data directory |
 | `~/.local/share/applications/org.iruixos.verity.desktop` | Optional Verity AppImage menu entry, paired with `org.iruixos.verity.portable.svg` |
 
-Remove the optional menu entry and login startup in Settings before moving Verity. Unlink apps before uninstalling. Clearing the cache does not erase held versions, history, backups or installed apps. Removing a native package leaves user data alone. Review files individually and never delete a whole XDG directory to remove one app.
+Remove the optional menu entry and login startup in Settings before moving Verity. Unlink apps before uninstalling Verity. Clearing the cache does not erase held versions, history, backups or installed apps. Removing a native package leaves user data alone. Review files individually and never delete a whole XDG directory to remove one app.
 
 ## Boundaries
 

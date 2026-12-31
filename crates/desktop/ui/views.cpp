@@ -808,13 +808,21 @@ QWidget *Shell::managerView() {
       head->addWidget(update);
     }
   }
+  if (page == "History") {
+    auto backups = button(small ? "" : "Backups", "folder", small ? "icon" : "",
+                          "Uninstall backups", [this] { command("backups"); });
+    backups->setEnabled(!working);
+    head->addWidget(backups);
+  }
   if (page == "History" && !state.value("history").toArray().isEmpty())
-    head->addWidget(button("Clear history", "", "", "Clear history", [this] {
-      ask("Clear history?",
-          "This removes the activity list on this device. Installed files and "
-          "backups stay in place.",
-          "Clear history", [this] { command("clearHistory"); });
-    }));
+    head->addWidget(button(
+        small ? "Clear" : "Clear history", "", "", "Clear history", [this] {
+          ask("Clear history?",
+              "This removes the activity list on this device. Installed files "
+              "and "
+              "backups stay in place.",
+              "Clear history", [this] { command("clearHistory"); });
+        }));
   if (isSpectrum()) {
     auto header = column(nullptr, 0, small ? 5 : 8);
     header->addLayout(head);
@@ -1314,7 +1322,7 @@ QWidget *Shell::history() {
   auto root = column(content, 0, 6);
   if (state.value("history").toArray().isEmpty())
     empty(root, "No activity yet",
-          "Installations, updates and cancelled downloads will appear here.");
+          "Installations, updates, uninstalls and restores will appear here.");
   auto next = state.value("historySequence").toInteger();
   for (auto v : state.value("history").toArray()) {
     const auto id = next--;
@@ -1358,8 +1366,10 @@ QWidget *Shell::history() {
       if (!val(item, "observed").isEmpty())
         body->addWidget(
             label("Detected " + val(item, "observed") +
-                      (outcome == "Removed" ? " on the retained copy"
-                                            : " after installation"),
+                      (outcome == "Removed"       ? " on the retained copy"
+                       : outcome == "Uninstalled" ? " after uninstall"
+                       : outcome == "Restored"    ? " after restore"
+                                                  : " after installation"),
                   "meta", true));
       for (QString key : {"integrity", "instance", "message"})
         if (!val(item, key).isEmpty())

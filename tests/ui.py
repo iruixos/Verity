@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ parser.add_argument("--fixtures", type=Path, help="optional audited release fixt
 parser.add_argument("--installed", action="store_true")
 parser.add_argument("--spectrum", action="store_true", help="start layout checks in Spectrum")
 parser.add_argument("--offline", action="store_true")
+parser.add_argument("--uninstall", action="store_true", help="test uninstall and recovery offline")
 parser.add_argument("--alerts", action="store_true", help="exercise clock, history and tray states")
 parser.add_argument(
     "--layout",
@@ -45,8 +47,12 @@ if args.alerts:
     assert args.platform == "offscreen" and not (
         args.layout or args.transaction or args.fixtures or args.launch or args.links
     )
+if args.uninstall:
+    assert __debug__ and args.fixtures and args.platform == "offscreen"
+    assert not (args.layout or args.transaction or args.alerts or args.launch or args.links)
+    args.offline = True
 if args.spectrum:
-    assert args.layout or args.alerts
+    assert args.layout or args.alerts or args.uninstall
 if args.layout:
     assert __debug__ and args.fixtures and args.platform == "offscreen"
     assert not (args.transaction or args.links or args.launch)
@@ -220,12 +226,24 @@ with tempfile.TemporaryDirectory(prefix="verity-ui-", dir="/tmp") as tmp:
             image = next((args.fixtures / sub).glob(pattern))
             shutil.copyfile(image, path / image.name)
             (path / image.name).chmod(0o700)
+    if args.uninstall:
+        env["VERITY_UI_UNINSTALL"] = "1"
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from uninstall import prepare
+
+        app, prefs, state, original = prepare(home, Path(os.environ.get("VERITY_PEERS", args.fixtures)))
     subprocess.run(
         [str(args.binary.resolve()), "--compact"],
         env=env,
         check=True,
         timeout=420 if args.transaction else 90 if args.layout else 50,
     )
+    if args.uninstall:
+        history = json.loads((state / "history.json").read_text())["entries"]
+        assert [h["outcome"] for h in history] == ["Restored", "Uninstalled"], history
+        assert all(f.read_bytes() == data for f, data in original.items())
+        assert app.stat().st_mode & 0o777 == 0o700
+        print("PASS offline uninstall and restore, profile and launcher intact")
     if args.alerts:
         saved = json.loads((state / "history.json").read_text())
         assert saved["recorded"] == 48 and not saved["entries"][0]["needs_review"]

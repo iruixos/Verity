@@ -2,6 +2,7 @@
   <qresource prefix="/">
     <file alias="LICENSE">../../LICENSE</file>
     <file alias="CHANGELOG.md">../../CHANGELOG.md</file>
+    <file alias="verity-mark-spectrum.svg">../../resources/branding/verity-mark-spectrum.svg</file>
     <file alias="verity-mark.svg">../../resources/branding/verity-mark.svg</file>
     <file alias="disklens.svg">../../resources/application-icons/disklens.svg</file>
     <file alias="linkwatch.svg">../../resources/application-icons/linkwatch.svg</file>

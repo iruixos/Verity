@@ -597,6 +597,78 @@ fn gear_lever_round_trips() -> Result<()> {
         test.local.save_policy(pref)?;
         let plan = test.plan(edition)?;
         assert_eq!(plan.instance.method, Method::GearLever);
+        if env::var("VERITY_GEAR_UNINSTALL").as_deref() == Ok("1") {
+            use verity_core::install::uninstall;
+            let inventory = linux::discover(&paths, &test.local.settings, &test.index, false);
+            let item = inventory
+                .iter()
+                .find(|i| i.app == app)
+                .context("Missing Gear Lever entry")?;
+            assert!(item.gear.is_some() && !paths.managed(app).exists());
+            let reviewed = uninstall::review(&test.local, &test.host, &inventory, item)?;
+            let view = reviewed.view(1);
+            assert!(view["gear"] == true && view["profile"].as_array().unwrap().is_empty());
+            assert!(
+                uninstall::uninstall(&test.local, &test.host, &test.index, false, &reviewed, true)
+                    .is_err()
+            );
+            let duplicate = item.path.with_file_name("duplicate.appimage");
+            fs::copy(&item.path, &duplicate)?;
+            assert!(
+                uninstall::uninstall(
+                    &test.local,
+                    &test.host,
+                    &test.index,
+                    false,
+                    &reviewed,
+                    false
+                )
+                .is_err()
+            );
+            assert!(item.path.is_file() && item.gear.as_ref().unwrap().launcher.is_file());
+            fs::remove_file(duplicate)?;
+            let removed = uninstall::uninstall(
+                &test.local,
+                &test.host,
+                &test.index,
+                false,
+                &reviewed,
+                false,
+            )?;
+            assert_eq!(removed.outcome, "Uninstalled");
+            let after = linux::discover(&paths, &test.local.settings, &test.index, false);
+            assert!(!after.iter().any(|i| i.app == app && i.installed()));
+            let list = uninstall::backups(&paths)?;
+            let backup = list["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|b| b["app"] == app.name())
+                .unwrap();
+            assert!(backup["gear"] == true && backup["complete"] == true);
+            let file = Path::new(backup["backup"].as_str().unwrap())
+                .join(format!("{}.AppImage", app.name()));
+            assert_eq!(
+                linux::fingerprint(&mut fs::File::open(&file)?)?,
+                item.image.as_ref().unwrap().target.sha256
+            );
+            assert_eq!(file.metadata()?.mode() & 0o777, 0o600);
+            assert!(
+                uninstall::review_restore(
+                    &test.local,
+                    &test.host,
+                    &test.index,
+                    &after,
+                    backup["id"].as_str().unwrap()
+                )
+                .is_err()
+            );
+            println!(
+                "PASS {} · direct Gear Lever uninstall, duplicate refusal and verified private backup",
+                app.name()
+            );
+            continue;
+        }
         let launcher = plan
             .instance
             .launchers
@@ -822,5 +894,104 @@ fn migrate_and_retire() -> Result<()> {
     println!(
         "PASS verified migration, profile reuse, separate retirement, collisions, lock and launcher changes"
     );
+    Ok(())
+}
+
+#[test]
+#[ignore = "Needs the publisher-signed LinkWatch, Vocum and DiskLens upload folders"]
+fn authenticated_uninstall_and_restore() -> Result<()> {
+    use verity_core::{coordination::Policy, install::uninstall, state};
+    let root =
+        PathBuf::from(env::var_os("VERITY_TEST_ARTIFACTS").context("set VERITY_TEST_ARTIFACTS")?);
+    for (app, tag, settings) in [
+        (
+            App::LinkWatch,
+            "release-1.1.2",
+            "iruixos-linkwatch/settings.json",
+        ),
+        (App::DiskLens, "release-1.1.1", "iruixos-disklens.conf"),
+        (App::Vocum, "beta-1.3.0-16", "Vocum/VocumBeta.conf"),
+    ] {
+        let home = tempfile::tempdir()?;
+        let paths = private_paths(home.path());
+        let mut test = Test {
+            app,
+            local: Local::read(paths.clone()).0,
+            host: Platform {
+                arch: "x86_64".into(),
+                glibc: 44,
+                v3: true,
+                audio: true,
+                nvidia: true,
+                disk_sandbox: true,
+                system_qt: true,
+                extract: true,
+                ..Default::default()
+            },
+            index: linux::known_index(&Default::default()),
+            github: Github {
+                client: staged_release(&root, app, tag)?,
+                cache: Cache::default(),
+            },
+        };
+        let mut p = test.local.policy(app).clone();
+        p.linked = true;
+        p.automatic = true;
+        p.include_prereleases = app == App::Vocum;
+        test.local.save_policy(p)?;
+        let plan = test.plan("x86_64")?;
+        assert_eq!(test.apply(&plan, false), "Installed");
+        let path = &plan.destination;
+        let expected = plan.image.target.sha256.clone();
+        let launch = fs::read(paths.launcher(app))?;
+        let profile = paths.config.join(settings);
+        state::create_file(&profile, b"test profile", 0o600)?;
+        let original_policy = Policy::read(&paths, app)?;
+        for archive in [false, true] {
+            let all = linux::discover(&paths, &test.local.settings, &test.index, false);
+            let item = all.iter().find(|i| &i.path == path).unwrap();
+            let reviewed = uninstall::review(&test.local, &test.host, &all, item)?;
+            let view = reviewed.view(1);
+            assert_eq!(view["profile"].as_array().unwrap().len(), 1, "{view}");
+            let removed = uninstall::uninstall(
+                &test.local,
+                &test.host,
+                &test.index,
+                false,
+                &reviewed,
+                archive,
+            )?;
+            assert_eq!(removed.outcome, "Uninstalled");
+            assert!(!path.exists() && !paths.icon(app).exists() && !paths.launcher(app).exists());
+            assert_eq!(profile.exists(), !archive);
+            test.local = Local::read(paths.clone()).0;
+            test.index = linux::known_index(&test.local.receipts);
+            let all = linux::discover(&paths, &test.local.settings, &test.index, false);
+            assert!(!all.iter().any(|i| i.app == app && i.installed()));
+            let list = uninstall::backups(&paths)?;
+            let entries = list["entries"].as_array().unwrap();
+            assert_eq!(entries.len(), 1);
+            let id = entries[0]["id"].as_str().unwrap();
+            let restore =
+                uninstall::review_restore(&test.local, &test.host, &test.index, &all, id)?;
+            let result = uninstall::restore(&test.local, &test.host, &test.index, false, &restore)?;
+            assert_eq!(result.outcome, "Restored");
+            assert_eq!(linux::fingerprint(&mut fs::File::open(path)?)?, expected);
+            assert_eq!(fs::read(paths.launcher(app))?, launch);
+            assert_eq!(fs::read(paths.icon(app))?, app.icon());
+            assert_eq!(fs::read(&profile)?, b"test profile");
+            assert_eq!(Policy::read(&paths, app)?, original_policy);
+            assert!(
+                uninstall::backups(&paths)?["entries"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
+            println!(
+                "PASS {} · managed install → uninstall → offline restart → restore · archive_profile={archive}",
+                app.name()
+            );
+        }
+    }
     Ok(())
 }

@@ -1,5 +1,6 @@
 #include "shell.h"
 #include "notifier.h"
+#include <QAbstractButton>
 #include <QCloseEvent>
 #include <QDBusConnection>
 #include <QDBusInterface>
@@ -220,8 +221,14 @@ void Shell::paintTheme() {
   const bool spectrum = theme == "Spectrum";
   const bool dark =
       spectrum || theme == "Dark" || (theme == "System" && systemDark);
+  const bool previous = isSpectrum();
   appearance(dark,
              spectrum ? val(settings, "spectrum_accent", "Purple") : QString());
+  if (previous != isSpectrum()) {
+    qApp->setWindowIcon(trayIcon(Badge::Normal));
+    windows.refreshIcons();
+    tray.setIcon(trayIcon(trayBadge));
+  }
 }
 void Shell::activate(QString mode) {
   if (mode == "background")
@@ -401,8 +408,7 @@ void Shell::updateTray() {
 void Shell::notify(const QString &text) {
   auto fallback = [this, text] {
     if (QSystemTrayIcon::supportsMessages())
-      tray.showMessage("Verity · Updates available", text,
-                       QIcon(":/verity-mark.svg"));
+      tray.showMessage("Verity · Updates available", text, qApp->windowIcon());
   };
   auto bus = QDBusConnection::sessionBus();
   // A disconnected bus can return an already finished call without a signal.
@@ -530,6 +536,10 @@ void Shell::handle(const QJsonObject &obj) {
     }
   } else if (kind == "removal")
     reviewRemoval(obj);
+  else if (kind == "uninstall" || kind == "restore")
+    reviewFiles(obj);
+  else if (kind == "backups")
+    showBackups(obj);
   else if (kind == "review")
     review(obj);
   else if (kind == "progress")
@@ -761,6 +771,25 @@ void Shell::savePosition(QWidget *target, bool panel) {
 void Shell::refresh(QWidget *target, bool panel) {
   if (!target || rendering)
     return;
+  // A refresh replaces the widget tree. Keep a pressed control alive through
+  // release, including Qt's delayed AT-SPI press. One pending retry per button
+  // is enough. If the click navigates away, deleting the button cancels it.
+  if (target->isVisible()) {
+    for (auto button : target->findChildren<QAbstractButton *>()) {
+      if (!button->isDown() || !button->isVisible() ||
+          button->window() != target)
+        continue;
+      if (!button->property("refreshPending").toBool()) {
+        button->setProperty("refreshPending", true);
+        QTimer::singleShot(125, button, [this, button, target, panel] {
+          button->setProperty("refreshPending", false);
+          if (button->isVisible() && button->window() == target)
+            refresh(target, panel);
+        });
+      }
+      return;
+    }
+  }
   QScopedValueRollback<bool> drawing(rendering, true);
   QScopedValueRollback<int> level(
       zoom,
@@ -992,7 +1021,7 @@ int32_t desktop(rust::Str mode) {
   app.setApplicationName("Verity");
   app.setOrganizationName("iruixos");
   app.setDesktopFileName("org.iruixos.verity");
-  app.setWindowIcon(QIcon(":/verity-mark.svg"));
+  app.setWindowIcon(ui::trayIcon(ui::Badge::Normal));
   app.setQuitOnLastWindowClosed(false);
   app.setStyle("Fusion");
 #ifdef VERITY_UI_TESTS

@@ -1,8 +1,22 @@
 # Linux compatibility
 
-**Qualification date 29 December 2026 · Verity 0.1.3 · x86-64**
+**Qualification date 30 December 2026 · Verity 0.1.4 · x86-64**
 
 “Tested” covers the specific scenario shown in the table. “Partial” means only the listed components were exercised. “Untested” means a proposed route only. A successful package extraction does not establish installation, upgrade or removal on the host. No complete distribution and physical desktop combination has received unrestricted end-to-end certification.
+
+## Verity 0.1.4
+
+| Scenario | Validation | Scope |
+| --- | --- | --- |
+| Managed AppImages | Tested in isolation | LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 and DiskLens 1.1.1. Signed local inputs, uninstall, offline restart, restore, profile retention and optional profile archive. |
+| Standalone AppImages | Partial | File identity, permissions, ownership, changed contents, locks, collisions and rollback in disposable directories. Custom launchers, portable profiles and other filesystems have additional restrictions. |
+| Gear Lever 4.6.2 | Tested in isolation | The audited Flatpak removed all three test companions through its own interface. Verified private backups and ambiguous-copy refusal. Reintegration uses Gear Lever. Other versions remain unqualified. |
+| KDE Wayland | Tested in isolation | Virtual KWin outputs, StatusNotifierWatcher and AT-SPI. Checked activation, notifications, steady badges, scaling, uninstall and restore. Desktop icon caches and physical panels can vary. |
+| X11 and FUSE | Tested in isolation | Debian 12 Openbox, XEmbed and no tray. Extraction mode and diskless FUSE guest. Rehearsed self-update and failure recovery with disposable identities. |
+| Debian 12 and Fedora 44 | Tested in isolation | Local APT and DNF5 transactions, package ownership, verification, unprivileged X11 launch, reinstall and removal in diskless guests. Full distribution desktops remain untested. |
+| Arch package on CachyOS | Partial | Local package build, metadata, archive inventory and executable in an isolated test session. Clean physical Arch and derivative installations remain untested. |
+| Plasma on a physical system, other desktop shells, immutable hosts, non-local home directories | Untested for 0.1.4 | Use the distribution and desktop tables below as guidance. A missing tray falls back to the manager. System and package-owned files remain with their owners. |
+| Public 0.1.3 → 0.1.4 upgrade | Pending publication | Local signed delivery can be rehearsed offline. A live upgrade requires a published release. |
 
 ## Verity 0.1.3
 

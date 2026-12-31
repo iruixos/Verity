@@ -5,7 +5,7 @@ use crate::{
     catalog::{APPS, App},
     coordination::{self, Links, Observations, Policy},
     github::{Github, Https, Transport},
-    install::{self, Transaction, migration},
+    install::{self, Transaction, migration, uninstall},
     linux::{self, Instance, Method, Platform},
     now,
     plan::{self, Comparison, Plan, Planner, Row},
@@ -42,6 +42,24 @@ pub enum Action {
         id: String,
     },
     RemovePrevious {
+        token: u64,
+    },
+    ReviewUninstall {
+        id: String,
+    },
+    Uninstall {
+        token: u64,
+        #[serde(default)]
+        archive_profile: bool,
+    },
+    Backups,
+    OpenBackup {
+        id: String,
+    },
+    ReviewRestore {
+        id: String,
+    },
+    Restore {
         token: u64,
     },
     Pick {
@@ -117,6 +135,35 @@ fn require_approval(local: &Local, approved: &ApprovedPolicies, app: App) -> Res
     Ok(())
 }
 
+// A token for migration cleanup never authorises an uninstall or restore.
+enum FileReview {
+    Previous(Box<migration::Removal>),
+    Uninstall(Box<uninstall::Review>),
+    Restore(Box<uninstall::Restore>),
+}
+enum Approval {
+    Previous,
+    Uninstall { archive_profile: bool },
+    Restore,
+}
+impl FileReview {
+    fn accepts(&self, action: &Approval) -> bool {
+        matches!(
+            (self, action),
+            (Self::Previous(_), Approval::Previous)
+                | (Self::Uninstall(_), Approval::Uninstall { .. })
+                | (Self::Restore(_), Approval::Restore)
+        )
+    }
+    fn history(&self) -> HistoryEntry {
+        match self {
+            Self::Previous(r) => r.history(),
+            Self::Uninstall(r) => r.history(),
+            Self::Restore(r) => r.history(),
+        }
+    }
+}
+
 struct Controller<T> {
     local: Local,
     github: Github<T>,
@@ -127,7 +174,7 @@ struct Controller<T> {
     activity: linux::Activity,
     review: Option<Review>,
     restart: Option<install::restart::Restart>,
-    removal: Option<(u64, migration::Removal)>,
+    removal: Option<(u64, FileReview)>,
     serial: u64,
     next: u64,
     failures: u32,
@@ -554,6 +601,17 @@ impl<T: Transport> Controller<T> {
                 "notes":release.map(|v|&v.body),"checked":record.map(|v|v.checked),"signed":verified,"assets":assets,
                 "verification":snapshot.and_then(|s|s.blocked.as_deref()),"key":r.notification_key
             });
+            if i.installed() {
+                item["canUninstall"] =
+                    json!(uninstall::supported(i) && !self.host.sandboxed && self.local.writable);
+                item["uninstallHelp"] = json!(if self.host.sandboxed {
+                    "Use your host software manager to remove this installation."
+                } else if !self.local.writable {
+                    "Check storage before changing this installation."
+                } else {
+                    uninstall::guidance(i)
+                });
+            }
             item["selfMonitor"] = json!(i.current_verity(&self.local.paths));
             // A held version, an offline check and an app not yet installed
             // are routine states. Only flag an actionable comparison problem.
@@ -933,36 +991,107 @@ impl<T: Transport> Controller<T> {
             "prior":i.local_version(),"destination":new.path,"kept":new.local_version(),"backup":review.backup(),
             "gear":i.gear.is_some(),"launcher":i.gear.as_ref().map(|g| &g.launcher),"icon":review.icon()}),
         );
-        self.removal = Some((self.serial, review));
+        self.removal = Some((self.serial, FileReview::Previous(Box::new(review))));
         Ok(())
     }
-    fn finish_removal(&mut self, token: u64, emit: Emit<'_>) {
+    fn review_files(&mut self, id: &str, restore: bool, emit: Emit<'_>) -> Result<()> {
+        ensure!(
+            self.review.is_none() && self.removal.is_none(),
+            "Finish the current review first."
+        );
+        self.scan();
+        emit(self.model(false));
+        self.serial += 1;
+        let (review, view) = if restore {
+            let r = uninstall::review_restore(
+                &self.local,
+                &self.host,
+                &self.index,
+                &self.instances,
+                id,
+            )?;
+            let view = r.view(self.serial);
+            (FileReview::Restore(Box::new(r)), view)
+        } else {
+            let i = self
+                .instances
+                .iter()
+                .find(|i| i.id() == id)
+                .context("Application no longer installed. Rescan first.")?;
+            ensure!(
+                self.activity.active(i, &self.instances).is_none(),
+                "Close {} and its tray process before uninstalling.",
+                i.app.name()
+            );
+            let r = uninstall::review(&self.local, &self.host, &self.instances, i)?;
+            let view = r.view(self.serial);
+            (FileReview::Uninstall(Box::new(r)), view)
+        };
+        self.removal = Some((self.serial, review));
+        emit(view);
+        Ok(())
+    }
+    fn finish_removal(&mut self, token: u64, approval: Approval, emit: Emit<'_>) {
         if self
             .removal
             .as_ref()
-            .is_none_or(|(serial, _)| *serial != token)
+            .is_none_or(|(serial, r)| *serial != token || !r.accepts(&approval))
         {
             emit(
-                json!({"kind":"complete","entries":[],"error":"Review expired. Review removal again."}),
+                json!({"kind":"complete","entries":[],"error":"Review expired. Review the file changes again."}),
             );
             return;
         }
         let (_, review) = self.removal.take().unwrap();
         self.reload();
-        let entry = migration::remove(&self.local, &self.host, &self.index, true, &review)
-            .unwrap_or_else(|error| {
-                let mut failed = review.history();
-                failed.outcome = "Failed".into();
-                failed.message = format!("{error:#}");
-                failed
-            });
+        self.activity.refresh(&self.instances);
+        let app = review.history().app;
+        let active = self
+            .instances
+            .iter()
+            .any(|i| i.app == app && self.activity.is_running(i));
+        let (title, result) = match (&review, approval) {
+            (_, _) if active => (
+                "Application running",
+                Err(anyhow::anyhow!(
+                    "Close {} and its tray process, then try again.",
+                    app.name()
+                )),
+            ),
+            (FileReview::Previous(r), Approval::Previous) => (
+                "Removal results",
+                migration::remove(&self.local, &self.host, &self.index, true, r),
+            ),
+            (FileReview::Uninstall(r), Approval::Uninstall { archive_profile }) => (
+                "Uninstall results",
+                uninstall::uninstall(
+                    &self.local,
+                    &self.host,
+                    &self.index,
+                    true,
+                    r,
+                    archive_profile,
+                ),
+            ),
+            (FileReview::Restore(r), Approval::Restore) => (
+                "Restore results",
+                uninstall::restore(&self.local, &self.host, &self.index, true, r),
+            ),
+            _ => unreachable!("matched the operation before consuming its token"),
+        };
+        let entry = result.unwrap_or_else(|error| {
+            let mut failed = review.history();
+            failed.outcome = "Failed".into();
+            failed.message = format!("{error:#}");
+            failed
+        });
         self.local.history.record(entry.clone());
         self.save_history(emit);
         self.instances =
             linux::discover(&self.local.paths, &self.local.settings, &self.index, true);
         self.observe(false);
         emit(self.model(false));
-        emit(json!({"kind":"complete","entries":[entry]}));
+        emit(json!({"kind":"complete","entries":[entry],"title":title}));
     }
 
     fn review(&mut self, id: &str, emit: Emit<'_>) -> Result<()> {
@@ -1477,7 +1606,7 @@ impl<T: Transport> Controller<T> {
         match action {
             Action::Check => self.check(emit, stop, true)?,
             Action::Resume => {
-                if self.review.is_none() && now() >= self.next {
+                if self.review.is_none() && self.removal.is_none() && now() >= self.next {
                     self.check(emit, stop, false)?;
                 }
             }
@@ -1488,7 +1617,21 @@ impl<T: Transport> Controller<T> {
             Action::Review { id } => self.review(&id, emit)?,
             Action::Migrate { id } => self.migrate(&id, false, emit)?,
             Action::ReviewRemoval { id } => self.migrate(&id, true, emit)?,
-            Action::RemovePrevious { token } => self.finish_removal(token, emit),
+            Action::RemovePrevious { token } => {
+                self.finish_removal(token, Approval::Previous, emit)
+            }
+            Action::ReviewUninstall { id } => self.review_files(&id, false, emit)?,
+            Action::Uninstall {
+                token,
+                archive_profile,
+            } => self.finish_removal(token, Approval::Uninstall { archive_profile }, emit),
+            Action::Backups => emit(uninstall::backups(&self.local.paths)?),
+            Action::OpenBackup { id } => {
+                ensure!(!self.host.sandboxed, "Use your host file manager.");
+                uninstall::open_backup(&self.local.paths, &id)?;
+            }
+            Action::ReviewRestore { id } => self.review_files(&id, true, emit)?,
+            Action::Restore { token } => self.finish_removal(token, Approval::Restore, emit),
             Action::Pick { id, prior, digest } => self.pick(&id, &prior, &digest, emit)?,
             Action::Switch { token, digest } => {
                 self.finish_review(token, "", Some(&digest), (false, false), cancel, emit)
@@ -1683,6 +1826,75 @@ pub fn run(
 mod tests {
     use super::*;
     use crate::github::mocks::Mock;
+    #[test]
+    fn file_reviews_require_single_use_operation_specific_consent() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let p = Paths::sandbox(home.path());
+        let (index, path) = uninstall::tests::seed(&p, App::LinkWatch, true)?;
+        let mut c = Controller::new(p.clone(), Mock::default());
+        c.index = index;
+        c.host = Platform::default();
+        c.scan();
+        let id = c.instances.iter().find(|i| i.path == path).unwrap().id();
+        let dispatch = |c: &mut Controller<Mock>, action| {
+            c.act(
+                action,
+                &|_| {},
+                &AtomicBool::new(false),
+                &AtomicBool::new(false),
+            )
+        };
+        dispatch(&mut c, Action::ReviewUninstall { id: id.clone() })?;
+        let token = c.serial;
+        for action in [
+            Action::RemovePrevious { token },
+            Action::Restore { token },
+            Action::Uninstall {
+                token: token + 1,
+                archive_profile: false,
+            },
+        ] {
+            dispatch(&mut c, action)?;
+            assert!(path.exists() && c.local.history.entries.is_empty());
+        }
+        dispatch(&mut c, Action::Dismiss { token })?;
+        dispatch(
+            &mut c,
+            Action::Uninstall {
+                token,
+                archive_profile: false,
+            },
+        )?;
+        assert!(path.exists() && c.local.history.entries.is_empty());
+        dispatch(&mut c, Action::ReviewUninstall { id })?;
+        let token = c.serial;
+        let request = || serde_json::from_value(json!({"cmd":"uninstall","token":token})).unwrap();
+        dispatch(&mut c, request())?;
+        dispatch(&mut c, request())?;
+        assert!(!path.exists());
+        assert_eq!(c.local.history.entries.len(), 1);
+        assert_eq!(c.local.history.entries[0].outcome, "Uninstalled");
+        dispatch(&mut c, Action::ClearHistory)?;
+        let id = uninstall::backups(&p)?["entries"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        dispatch(&mut c, Action::ReviewRestore { id })?;
+        let token = c.serial;
+        dispatch(
+            &mut c,
+            Action::Uninstall {
+                token,
+                archive_profile: false,
+            },
+        )?;
+        assert!(!path.exists() && c.local.history.entries.is_empty());
+        dispatch(&mut c, Action::Restore { token })?;
+        assert!(path.exists());
+        assert_eq!(c.local.history.entries[0].outcome, "Restored");
+        Ok(())
+    }
+
     #[test]
     fn a_restart_requires_exact_single_use_consent_even_in_a_batch() {
         let home = tempfile::tempdir().unwrap();

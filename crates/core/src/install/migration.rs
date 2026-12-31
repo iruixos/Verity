@@ -85,6 +85,10 @@ pub(crate) fn compatible(source: &Instance, target: &Image) -> Result<()> {
 /// Verity does not parse, copy, merge, reset or delete application data.
 pub fn profile(paths: &Paths, i: &Instance) -> Result<Vec<PathBuf>> {
     edition(i)?;
+    known_profile(paths, i)
+}
+
+pub(super) fn known_profile(paths: &Paths, i: &Instance) -> Result<Vec<PathBuf>> {
     let dest = paths.managed(i.app);
     for file in [&i.path, &dest] {
         for suffix in [".home", ".config"] {
@@ -145,7 +149,7 @@ pub fn profile(paths: &Paths, i: &Instance) -> Result<Vec<PathBuf>> {
     Ok(v)
 }
 
-fn absent(path: &Path) -> bool {
+pub(super) fn absent(path: &Path) -> bool {
     path.symlink_metadata()
         .is_err_and(|e| e.kind() == ErrorKind::NotFound)
 }
@@ -209,7 +213,7 @@ pub fn plan(
     Ok(p)
 }
 
-fn idle(i: &Instance, lock: bool) -> Result<File> {
+pub(super) fn idle(i: &Instance, lock: bool) -> Result<File> {
     let id = i.identity.as_ref().context("Unconfirmed installation.")?;
     let mut f = regular(&i.path)?;
     ensure!(

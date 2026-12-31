@@ -727,6 +727,8 @@ pub struct Settings {
     pub startup: bool,
     pub close_to_tray: bool,
     pub notifications: bool,
+    // Older profiles that omitted the key followed the desktop.
+    #[serde(default)]
     pub theme: Theme,
     pub spectrum_accent: SpectrumAccent,
     pub tray_scale: WindowScale,
@@ -742,7 +744,7 @@ impl Default for Settings {
             startup: false,
             close_to_tray: true,
             notifications: true,
-            theme: Theme::System,
+            theme: Theme::Spectrum,
             spectrum_accent: SpectrumAccent::default(),
             tray_scale: WindowScale::default(),
             manager_scale: WindowScale::default(),
@@ -915,7 +917,14 @@ impl History {
         // earlier failure. A cancelled or skipped retry resolves nothing.
         if matches!(
             entry.outcome.as_str(),
-            "Failed" | "Installed" | "Updated" | "Downgraded" | "Switched" | "Removed"
+            "Failed"
+                | "Installed"
+                | "Updated"
+                | "Downgraded"
+                | "Switched"
+                | "Removed"
+                | "Uninstalled"
+                | "Restored"
         ) {
             for old in &mut self.entries {
                 if old.app == entry.app && old.instance == entry.instance {
@@ -1130,10 +1139,16 @@ mod tests {
         assert!(p.set_login(true).is_err());
     }
     #[test]
-    fn spectrum_is_opt_in_and_preserves_the_accent_and_older_preferences() {
+    fn spectrum_is_the_fresh_default_and_preserves_older_preferences() {
         let tmp = tempfile::tempdir().unwrap();
         let paths = Paths::sandbox(tmp.path());
-        assert_eq!(Settings::default().theme, Theme::System);
+        let fresh = Settings::read(&paths).unwrap();
+        assert_eq!(fresh.theme, Theme::Spectrum);
+        assert_eq!(fresh.spectrum_accent, SpectrumAccent::Purple);
+        fresh.persist(&paths).unwrap();
+        assert_eq!(Settings::read(&paths).unwrap(), fresh);
+        store(&paths.settings(), &serde_json::json!({"interval":120})).unwrap();
+        assert_eq!(Settings::read(&paths).unwrap().theme, Theme::System);
         for original in ["System", "Light", "Dark"] {
             let old_profile = serde_json::json!({
                 "theme":original, "interval":120, "time_format":"24-hour",

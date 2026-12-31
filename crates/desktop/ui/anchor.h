@@ -15,6 +15,7 @@ public:
   DesktopWindows();
   ~DesktopWindows() override;
   bool layerAvailable() const;
+  void refreshIcons();
   void trayPoint(int x, int y);
   void locateTray(bool activated, std::function<void()> open);
   void cancelLookup() { ++lookup; }

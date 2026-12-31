@@ -113,6 +113,8 @@ public:
   void review(const QJsonObject &);
   void installationOptions(const QJsonObject &);
   void reviewRemoval(const QJsonObject &);
+  void reviewFiles(const QJsonObject &);
+  void showBackups(const QJsonObject &);
   void notify(const QString &);
   void refreshViews();
   void message(const QString &, bool error = false);

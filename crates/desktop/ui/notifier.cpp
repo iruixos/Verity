@@ -55,7 +55,7 @@ QVariantMap notificationHints() {
   // Send the unbadged mark itself, with straight alpha in RGBA byte order.
   static const auto type = qDBusRegisterMetaType<NotificationImage>();
   Q_UNUSED(type);
-  const auto image = QIcon(":/verity-mark.svg")
+  const auto image = qApp->windowIcon()
                          .pixmap(QSize(96, 96), 1.0)
                          .toImage()
                          .convertToFormat(QImage::Format_RGBA8888);

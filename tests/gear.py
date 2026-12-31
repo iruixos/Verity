@@ -4,6 +4,7 @@ import json
 import os
 import pwd
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -45,6 +46,8 @@ def test_binary():
 def main():
     if not __debug__ or os.getuid() == 0:
         raise SystemExit("Run the fixture as an ordinary user with assertions enabled.")
+    if sys.argv[1:] not in ([], ["--uninstall"]):
+        raise SystemExit("Expected no option or --uninstall")
     fixtures = Path(os.environ["VERITY_TEST_ARTIFACTS"]).resolve(strict=True)
     active = FLATPAK / "app" / APP / "current" / "active"
     if active.resolve(strict=True).name != COMMIT:
@@ -119,6 +122,9 @@ def main():
                 "--setenv",
                 "VERITY_GEAR_SANDBOX",
                 "1",
+                "--setenv",
+                "VERITY_GEAR_UNINSTALL",
+                "1" if "--uninstall" in sys.argv else "0",
                 "/bin/bash",
                 "-ec",
                 """

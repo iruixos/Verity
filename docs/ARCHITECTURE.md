@@ -54,6 +54,14 @@ Rust monitor thread
 - [Linux adapters](../crates/core/src/linux) identify real host capabilities and ownership. The distribution name is informational. The package database decides ownership. Native query commands are read-only. New installations always use explicit per-user destinations. Host subprocesses do not inherit Verity's portable library search path.
 - [Installations](../crates/core/src/install) are driven by regenerated, typed plans. Downloads use trusted release metadata, bounded I/O, explicit cancellation and independent verification. Verity uses a journal, no-clobber file creation and atomic exchange for direct changes. [Gear Lever](GEAR-LEVER.md) retains responsibility for its own writes. [Security](SECURITY.md) describes failure recovery. [Coordination](COORDINATION.md) covers cooperating updaters. The GUI cannot choose executable commands, trust roots or arbitrary asset URLs.
 
+## Companion removal and recovery
+
+[Uninstall](../crates/core/src/install/uninstall) is a local transaction independent of migration, version selection and downloading. On the worker thread, a fresh discovery builds a review for one application path. The UI receives the list, backup path, available profile choice and a single-use token. A typed review distinguishes removal after migration, uninstall and restore. Cancelling or using the wrong token cannot start a transaction.
+
+Under the install lock the worker checks the installation, desktop entries, app activity, publisher evidence, updater state and shared preferences again. File identity includes the device, inode, mode, size and change time. A private record identifies each reviewed file by role and original path. Direct moves use the same filesystem, kernel no-replace semantics and file locks. On a failed step the worker attempts reversal in reverse order and reports any conflicts. Interrupted or partial backups require inspection. For eligible Gear Lever entries a verified copy precedes the owner's own removal operation.
+
+Recovery scans receipts on demand. History has its own retention limit and clearing it leaves recovery files alone. The restore plan independently resolves each role's target, verifies the signed image, rejects occupied paths and checks the profile for conflicts. It moves the application last, checks the restored files and verifies rediscovery. See [the user guide](UNINSTALL.md) and [trust boundaries](SECURITY.md#uninstall-backups).
+
 ## Updating Verity
 
 [AxiOM’s desktop updater](https://github.com/darkharasho/axiom/blob/e537a756d728d93425a0233ce8645219bfea09d2/electron/ipc-handlers.ts#L989-L1038) illustrates the user flow of closing and reopening the application. Verity uses its own signed release format, Linux ownership checks and Qt event loop. The [restart module](../crates/core/src/install/restart) is separate from direct companion installation, migration and version switching.
@@ -94,6 +102,8 @@ The [Qt palette](../crates/desktop/ui/theme.cpp) uses the iruixos Spectrum Theme
 | Coral | `#ff6479` | `#ffa7b3` |
 | Tangerine | `#ff853e` | `#ffb991` |
 
+New profiles use Spectrum with Purple trim. Reading an existing file with an omitted theme retains its earlier System behaviour. An explicit saved choice always wins. Spectrum applies the orange, pink, purple and blue stops from the iruixos Plasma logo gradient to Verity’s existing vector paths. Theme changes refresh the window icon, Wayland toplevel artwork, tray states and notification pixels. Other themes use the original mark. The installed desktop files and companion artwork stay unchanged.
+
 Only System follows desktop colour changes. Every theme continues to honour reduced motion. The Rust controller accepts named choices only. It stores the Spectrum accent separately. A Spectrum profile uses `theme: Dark` with `spectrum: true` in the existing schema, so 0.1.2 can open the profile without discarding the other preferences. Older versions can drop the extra fields when saving. The controller presents the single effective theme to the UI. No application-specific policy or desktop colour file is changed.
 
 ## Running applications
@@ -113,6 +123,8 @@ The compositor has the last word on focus. Process visibility, older images, uns
 On Btrfs the kernel can report the filesystem device in `/proc/locks` and a subvolume device for the same file in `stat`. An inode number alone is ambiguous. Verity checks the same-user supervisor’s file descriptors, requires the exact target device and inode on the open file, and confirms the complete shared lock in that descriptor’s `fdinfo`. It can then recognise the GUI under that supervisor even when the FUSE process has no children. The existing executable and activation identity checks still apply.
 
 ## Responsive layouts
+
+A view refresh replaces the widget tree. If a visible button is down, the shell defers the refresh until the press finishes. The retry belongs to that button, so navigation can dispose of it. This preserves mouse and AT-SPI activation during an inventory refresh without a permanent timer.
 
 On the manager and compact panel, one Qt grid determines the column positions for all visible applications. Launch and review actions have independent cells. Name and version share the first text line, while method and channel share the second. Long versions can wrap. The status icon, text and actions are centred vertically. A narrow window switches to the compact row and an icon sidebar. Very small desktops also simplify the summary and split settings actions across lines. At 100% the manager requests a 948 × 676 content area, accounting for larger fonts and the usable screen. Settings and oversized lists can scroll. The panel measures its contents before opening. A shared choice widget uses measured rows to show complete menus within the available display. A history longer than the physical display can still scroll.
 

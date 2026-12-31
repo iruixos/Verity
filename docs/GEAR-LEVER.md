@@ -48,3 +48,9 @@ The [AxiOM installer](https://github.com/darkharasho/axiom/blob/e537a756d728d934
 - This external operation is not atomic. If it was interrupted or its result is uncertain, inspect the file and launcher in Gear Lever and rescan before retrying. Keep the previous image and use the original manager to restore it if necessary. The backup does not include preferences, the old launcher or databases.
 
 The [offline integration test](../tests/gear.py) uses a temporary home, private D-Bus, a network namespace and read-only runtime mounts. It requires the audited Flatpak to be present. See [test fixtures](TESTING.md).
+
+## Uninstall a companion
+
+You can review **Uninstall…** on a supported LinkWatch, Vocum or DiskLens integration without migrating it first. Close the app and turn off its login startup. Verity checks ownership and the unambiguous Gear Lever inventory again, saves a private verified AppImage and asks Gear Lever to remove its entry. If the manager cannot disambiguate two candidates, resolve the duplicate in Gear Lever. Settings and application data stay in place. Gear Lever can remove its own update preferences and may delete the original file if trash is unavailable.
+
+Find the saved copy under **History → Backups**. Inspect the current entry first if the operation stopped partway. Use **Open folder** and Gear Lever to integrate a copy again. Verity never writes a Gear Lever registration from the backup. [Removal and recovery guide](UNINSTALL.md)

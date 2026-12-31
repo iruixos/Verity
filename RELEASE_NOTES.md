@@ -1,26 +1,33 @@
-![Verity 0.1.3](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.3/docs/readme-header-0.1.3.png)
+![Verity 0.1.4](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.4/docs/readme-header-0.1.4.png)
 
-# Verity 0.1.3
+# Verity 0.1.4
 
-Stable · `release-0.1.3` · Linux x86-64
+Stable · `release-0.1.4` · Linux x86-64
 
-## Spectrum
+## Uninstall an app and keep a way back
 
-Choose **Settings → General → Appearance → Spectrum** to use the colours of the iruixos Spectrum Plasma theme in Verity. The tray panel, manager and dialogs share the same dark indigo background and bright highlights. Pick **Blue**, **Purple**, **Pink**, **Coral** or **Tangerine** under **Spectrum accent**. Purple is the starting colour. Verity remembers your choice and leaves your desktop theme alone.
+Open **Applications**, select the copy of LinkWatch, Vocum or DiskLens you want to remove and choose **Uninstall…**. Quit the app first, including its tray process. Review the version, installation method, file paths and backup size before confirming.
 
-![Verity tray panel in Spectrum](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.3/docs/images/panel.png)
+- **Keep settings and data** starts checked. When Verity can identify a private profile for a single installation, you can move the listed settings and data into the backup too. Shared and uncertain profiles stay in place.
+- **History → Backups** lists uninstall backups, even after you clear History. Choose **Restore…** to return an eligible AppImage and its files to their original locations. Verity checks the signed build again and refuses to overwrite anything.
+- **Gear Lever** removes eligible integrations through its own tools after Verity saves a verified copy. Use Gear Lever to integrate the saved image again. Packages, Flatpaks, unverified copies and Verity itself stay with their original installer.
 
-## Tray and notifications
+Backups are private, local files. They still use disk space. [See exactly what moves and how to recover it](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/UNINSTALL.md).
 
-- The yellow caution triangle stays visible without pulsing. Open Verity to review the warning or expand an unread failure in History.
-- KDE Plasma update notifications now include Verity’s magenta-to-orange logo even when the AppImage has no installed icon. Select the notification to open Applications. Your desktop decides which notifications appear in its history.
+![Reviewing a LinkWatch uninstall with settings kept](https://raw.githubusercontent.com/iruixos/Verity/release-0.1.4/docs/images/uninstall.png)
 
-## Updating
+## Button presses during refresh
 
-**From 0.1.2**, choose **Check now → Review** beside Verity, confirm the location and choose **Update and restart** on an eligible standalone or Gear Lever AppImage. The notification announcing this release comes from your previous version. The icon fix applies to notifications sent by 0.1.3.
+An inventory refresh could interrupt a click while you were opening History or another page. Verity now lets the button press finish before it refreshes the view, including activation through assistive technology.
 
-**From 0.1.0 or 0.1.1**, quit Verity and replace the verified AppImage through the same installation method. Use Gear Lever to replace an integrated entry. Native packages stay with your distribution’s package manager.
+## Spectrum by default
 
-**New installation** — Download `Verity-0.1.3-x86_64.AppImage`, `SHA256SUMS` and `SHA256SUMS.sig`. Verify the signature and checksum before running the AppImage.
+New profiles start with the iruixos **Spectrum** palette and **Purple** accent. Upgrading keeps your saved theme and accent. Spectrum now colours Verity’s logo in the panel, manager, window icons, tray and notifications. Selecting System, Light or Dark restores the original magenta-to-orange mark. Choose a theme under **Settings → General → Appearance**.
 
-[Installation](https://github.com/iruixos/Verity/blob/release-0.1.3/README.md#get-started) · [Verification](https://github.com/iruixos/Verity/blob/release-0.1.3/docs/SECURITY.md#verify-a-release) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.3/docs/COMPATIBILITY.md) · [Gear Lever](https://github.com/iruixos/Verity/blob/release-0.1.3/docs/GEAR-LEVER.md)
+## Installing or updating
+
+- **0.1.2 or 0.1.3 AppImage** — Choose **Check now**, then **Review** beside Verity. On eligible installations confirm **Update and restart**.
+- **0.1.0 or 0.1.1, or another installation method** — Quit Verity and update through the current installer. Replace an integrated AppImage in Gear Lever. Use your distribution’s package manager for native packages.
+- **First installation** — Download `Verity-0.1.4-x86_64.AppImage`, `SHA256SUMS` and `SHA256SUMS.sig`. Verify the signature and checksum before running the AppImage.
+
+[Installation](https://github.com/iruixos/Verity/blob/release-0.1.4/README.md#get-started) · [Verification](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/SECURITY.md#verify-a-release) · [Compatibility](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/COMPATIBILITY.md) · [Gear Lever](https://github.com/iruixos/Verity/blob/release-0.1.4/docs/GEAR-LEVER.md)

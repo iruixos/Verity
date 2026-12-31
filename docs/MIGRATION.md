@@ -37,3 +37,7 @@ Verity rechecks the identities of both copies, the managed launcher and icon, th
 - **Unlinked AppImage, native package or manual install** — Review the old file and its owner yourself. Use the original manager where applicable, leave the shared settings in place, then **Rescan**. Verity never runs a system uninstall command.
 
 **History** records each outcome separately. The backup is an image only. If a manager operation is interrupted, inspect both paths before retrying. To restore a retired file, verify its digest against the signed record, ensure its original location is free, then restore the file and owner execute permission. Reintegrate a verified Gear Lever backup through Gear Lever. A backup of the old image cannot restore databases or undo changes made by a newer app.
+
+## Remove a companion without migrating
+
+To remove a supported copy without installing another one, use **Applications → app name → Uninstall…**. The separate [uninstall review](UNINSTALL.md) lists the files, backup size and profile choice. Migration still reuses the existing profile, checks the replacement first and requests separate approval to retire the previous copy.

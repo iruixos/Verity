@@ -1,9 +1,9 @@
 <h1 align="center">
-  <img src="docs/readme-header-0.1.3.png" alt="Verity 0.1.3" width="100%" />
+  <img src="docs/readme-header-0.1.4.png" alt="Verity 0.1.4" width="100%" />
 </h1>
 
 <p align="center">
-  <strong>Install and update iruixos apps from your Linux system tray.</strong>
+  <strong>Install, update and uninstall iruixos apps from your Linux system tray.</strong>
 </p>
 
 <p align="center">
@@ -19,26 +19,26 @@
 
 Verity checks [LinkWatch](https://github.com/iruixos/LinkWatch), [Vocum](https://github.com/iruixos/Vocum), [DiskLens](https://github.com/iruixos/DiskLens) and itself for new releases. Review a single update, approve several together or install a missing app.
 
-**Stable · 0.1.3 · Linux x86-64**
+**Stable · 0.1.4 · Linux x86-64**
 
-Choose **Settings → General → Appearance → Spectrum** for the colours shown above. The yellow tray warning now stays still, and Plasma update notifications carry the Verity logo.
+Select an app in **Applications** to [uninstall a verified copy](#uninstall-and-restore) and keep a private backup. New profiles open in Spectrum with a Purple accent. Upgrades preserve your appearance settings.
 
 [Get started](#get-started) · [Updating Verity](#updating-verity) · [Release notes](RELEASE_NOTES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Security](docs/SECURITY.md) · [Build and packaging](docs/PACKAGING.md)
 
 ## Get started
 
-The primary download is **`Verity-0.1.3-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.3` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
+The primary download is **`Verity-0.1.4-x86_64.AppImage`**. Use the [official releases](https://github.com/iruixos/Verity/releases) and the `release-0.1.4` tag. Choose a permanent folder you own on an executable filesystem. A typical location is `~/Applications`. The image bundles Qt and targets glibc 2.36 or newer. It needs a graphical session, the usual system graphics libraries and a working certificate store.
 
 1. Download the AppImage, `SHA256SUMS` and `SHA256SUMS.sig` into an empty folder.
 2. Verify the [publisher signature and the exact file](docs/SECURITY.md#verify-a-release). A checksum alone is insufficient.
 3. From that folder, run as your regular desktop user.
 
 ```sh
-chmod u+x ./Verity-0.1.3-x86_64.AppImage
-./Verity-0.1.3-x86_64.AppImage
+chmod u+x ./Verity-0.1.4-x86_64.AppImage
+./Verity-0.1.4-x86_64.AppImage
 ```
 
-No FUSE support? Run `./Verity-0.1.3-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
+No FUSE support? Run `./Verity-0.1.4-x86_64.AppImage --appimage-extract-and-run`. Temporary storage must permit execution. On immutable systems, keep the image and managed apps in your home directory. Leave system packages with their package manager.
 
 **Optional desktop shortcut** — In Settings, choose **Application menu → Add** and review the paths. Remove the shortcut before moving the image to a different path. Start at login is separate and off by default. Enable it from the copy you want to keep, after moving or integrating the AppImage. If the desktop has no tray, reopen the image or shortcut to reach the running instance.
 
@@ -65,11 +65,11 @@ No scheduled check installs an update. A package, unverified file or unsupported
 - Choose **Launch** beside a verified app. A running copy has a green dot, a **Running** label in the wide manager and a **Show** button. Show asks for the existing window even if you select a second copy. On desktops that block activation, use the app’s tray icon or the window switcher. Quit the app before changing versions.
 - **Install** opens a review. When there are several builds, select a card with a click, Space or Enter. Check the requirements, version and destination. **Change edition** returns to the choices. **Review** opens the update decision for an existing copy. **Update all** appears only when at least one copy is eligible. It opens a review of those copies together. Confirm before downloading. Watch progress or cancel. Companion apps stay closed until you launch them. Restarting Verity requires explicit approval.
 - Stable is the default. Choose **Pre-release** per application to include previews. Returning to Stable changes the feed. It does not silently replace a newer preview with an older stable build.
-- Verity checks hourly by default. Choose a different interval or manual mode, enable login startup, or turn off notifications. Pauses apply to scheduled checks and reminders. You can still make a deliberate one-time check. Offline results retain their last known time. Changing an installation requires a fresh check.
+- Verity checks hourly by default. Choose a different interval or manual mode, enable login startup, or turn off notifications. Pauses apply to scheduled checks and reminders. You can still make a deliberate one-time check. Offline results retain their last known time. Downloading an installation or update requires a fresh check. Local uninstall and restore can work offline with the required signed records.
 - Open **Settings** to jump to **General**, **Release channels and installations** or **Downloads and verification**. On a narrow screen use the Settings menu. Under **Release channels and installations**, choose a channel directly. Select an app’s name or chevron to reveal its checks, pause controls and installation options. Saving keeps your place.
 - Under **Settings → General → Time format**, choose **System** (the default), **12-hour** or **24-hour**. This changes the clock throughout Verity. Dates and time zones stay local.
 - In **Settings**, set **Tray window scale** and **Main window scale** independently to 100%, 125%, 150%, 175% or 200%. These apply on top of desktop scaling. The manager opens with room for the Applications list and About where space allows. Long settings, large text and small displays can still require scrolling.
-- Under **Settings → General → Appearance**, choose **System** (the default), **Light**, **Dark** or **Spectrum**. Spectrum uses the indigo surfaces and gradients of the iruixos Plasma theme on any supported desktop. Choose **Blue**, **Purple** (default), **Pink**, **Coral** or **Tangerine** under **Spectrum accent**. The selection applies to Verity alone and survives switching themes.
+- Under **Settings → General → Appearance**, choose **Spectrum** (the default for new profiles), **System**, **Light** or **Dark**. Spectrum uses the indigo surfaces and gradients of the iruixos Plasma theme on any supported desktop. The tray, windows and notifications use the Spectrum logo until you switch back to another theme. Choose **Blue**, **Purple** (default), **Pink**, **Coral** or **Tangerine** under **Spectrum accent**. The selection applies to Verity alone and survives switching themes.
 - Use Tab, Shift+Tab, Space and Enter to navigate. Escape dismisses the panel. F5 checks releases, Ctrl+, opens settings, Ctrl+W closes the window, and Ctrl+Q quits Verity. In About, focus or hover over the animated iruixos box and activate it to visit [iruixos.com](https://iruixos.com). The box stays still when the desktop requests reduced motion.
 
 ![Management window with installation status and available actions](docs/images/manager.png)
@@ -90,6 +90,16 @@ Update notifications include the Verity logo, even for a standalone AppImage. Se
 
 The tooltip includes the number of updates and how many are ready. **View history** takes you to the newest unread failure. Expand a History entry with a click, Space or Enter to see the file path, verification result and any error. Opening a failed entry acknowledges its alert and preserves the record. A successful retry on that copy also clears the alert. Other warnings stay visible until handled.
 
+## Uninstall and restore
+
+1. Quit the companion app, including its tray icon. In **Applications**, select its name. If there are several copies, compare their paths and menu entries first.
+2. Choose **Uninstall…** and check the exact version, files and backup size. **Keep settings and data** starts checked. Clear it only if you also want the listed profile files moved into the backup. Shared or uncertain profiles stay in place.
+3. Confirm the file list, then select **Uninstall**. The result appears in History. To undo a supported move, open **History → Backups → Restore…**. Verity verifies the saved build and refuses to overwrite existing files.
+
+This works with eligible LinkWatch, Vocum and DiskLens AppImages. Gear Lever handles removal and reintegration of its own entries. Verity itself, native packages and Flatpaks must be removed through the original installation method. Backups remain on disk after you clear History. See [file locations, limits and manual recovery](docs/UNINSTALL.md).
+
+![Uninstall backups in History](docs/images/backups.png)
+
 ## Choose who manages updates
 
 Verity can replace an identified, compatible, user-owned AppImage in place. For [eligible Gear Lever copies](docs/GEAR-LEVER.md), review the exact path and permission changes. Verity verifies the download and saves a backup, then Gear Lever performs the replacement. Other external managers, package-owned copies, Flatpaks, source trees and uncertain installations stay with their owner. See the reason in the app details. Verity never elevates privileges, starts an admin helper or replaces a file while its application is running.
@@ -98,7 +108,7 @@ Verity can replace an identified, compatible, user-owned AppImage in place. For 
 
 **Unlinked AppImage** means Gear Lever retained a record without a matching menu entry. Check the path with **Open folder**. You can reopen the file in Gear Lever to restore integration. Verity leaves this original untouched.
 
-**Compare copies** appears when Verity finds multiple installations of the same application. Compare versions, editions, locations, owners and menu entries. Open the folder or Gear Lever to investigate. Choose **Track only this copy** to limit offers and reminders. For Verity itself, select **Track running copy**. These choices leave the files and launchers intact. **Track all copies** reverses the filter. If your chosen location disappears, Verity asks you to choose again. For duplicates outside the migration workflow, confirm which one you use, back up its data and use the original manager to remove the other.
+**Compare copies** appears when Verity finds multiple installations of the same application. Compare versions, editions, locations, owners and menu entries. Open the folder or Gear Lever to investigate. Choose **Track only this copy** to limit offers and reminders. For Verity itself, select **Track running copy**. These choices leave the files and launchers intact. **Track all copies** reverses the filter. If your chosen location disappears, Verity asks you to choose again. For duplicates outside the migration workflow, select **Uninstall…** on an eligible copy or use its original installer.
 
 Expand the app under **Settings → Release channels and installations** and choose **Link settings** to share checks with LinkWatch 1.1.2, Vocum 1.3.0 Beta 16 or DiskLens 1.1.1. Review the initial settings. After linking, edits made in either app apply to both. Verity performs the automatic checks, so keep it running. Unlink before removing Verity to restore independent checks. [Read the coordination guide](docs/COORDINATION.md) for schedules, pauses and older versions.
 

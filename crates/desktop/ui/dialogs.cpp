@@ -347,9 +347,10 @@ void Shell::compareCopies(const QString &app) {
                             "or track all copies.",
                             "warning", true));
     if (name == "Verity")
-      body->addWidget(label("Only the running Verity AppImage can update and "
-                            "restart here. Quit Verity before switching copies.",
-                            "meta", true));
+      body->addWidget(
+          label("Only the running Verity AppImage can update and "
+                "restart here. Quit Verity before switching copies.",
+                "meta", true));
     if (group["identical"].toBool())
       body->addWidget(label("The verified application files are identical. "
                             "Compare their launchers and locations.",
@@ -463,6 +464,25 @@ void Shell::viewDetails(const QJsonObject &r) {
   if (r["installed"].toBool())
     field(info, "Method", val(r, "method"));
   field(info, "Location", val(r, "location"));
+  if (r["canUninstall"].toBool()) {
+    auto remove = line(nullptr, 0, 8);
+    const bool running = r["show"].toBool();
+    remove->addWidget(
+        label(running ? "Close " + app + " and its tray process to uninstall."
+                      : "Review files and settings before removing this copy.",
+              "small", true),
+        1);
+    auto action = button("Uninstall…", "", "warning",
+                         "Review uninstall of " + app, [this, d, r] {
+                           d->accept();
+                           command("reviewUninstall", val(r, "id"));
+                         });
+    action->setEnabled(!working && !running);
+    remove->addWidget(action);
+    info->addLayout(remove);
+  } else if (r["installed"].toBool() && !val(r, "uninstallHelp").isEmpty()) {
+    info->addWidget(label(val(r, "uninstallHelp"), "small", true));
+  }
   if (r["options"].isObject()) {
     info->addWidget(button("Installation options…", "cube", "quiet",
                            "Installation options for " + app,
@@ -808,6 +828,217 @@ void Shell::reviewRemoval(const QJsonObject &obj) {
   cancel->setFocus();
 }
 
+void Shell::reviewFiles(const QJsonObject &obj) {
+  const auto token = obj["token"];
+  auto dismiss = [this, token] {
+    send({{"cmd", "dismiss"}, {"token", token}});
+  };
+  if (working || popup || quitting) {
+    dismiss();
+    return;
+  }
+  const auto app = val(obj, "app");
+  const bool restore = val(obj, "kind") == "restore";
+  const bool gear = obj["gear"].toBool();
+  const QString action = restore ? "Restore" : "Uninstall";
+  auto d = dialog(action + " " + app, 610);
+  connect(d, &QDialog::rejected, this, dismiss);
+  d->setProperty("suggestedHeight", 576);
+  auto l = column(d, 16, 12);
+  heading(l, app, action + " " + app + "?",
+          val(obj, "version") + " · " + val(obj, "method"));
+  auto body = detailsArea(l, action + " review");
+  if (obj["copies"].toInt() > (restore ? 0 : 1))
+    body->addWidget(label(
+        "Other copies are installed. Only the files listed here will change.",
+        "warning", true));
+
+  const auto files = obj["files"].toArray();
+  const auto profile = obj["profile"].toArray();
+  auto contents = card(body);
+  contents->addWidget(label(restore ? "Restore to the original locations"
+                            : gear  ? "Remove through Gear Lever"
+                                    : "Move to a private backup",
+                            "h", true));
+  auto addFiles = [](QBoxLayout *dest, const QJsonArray &items) {
+    for (const auto &item : items) {
+      const auto file = item.toObject();
+      field(dest, val(file, "role"), val(file, "path"));
+    }
+  };
+  addFiles(contents, files);
+  if (gear) {
+    field(contents, "Menu shortcut", val(obj, "launcher"));
+    field(contents, "Menu icon", val(obj, "icon"));
+    contents->addWidget(
+        label("Verity will save the AppImage first. Gear Lever will remove its "
+              "entry, shortcuts, icon and update preferences. It may delete "
+              "the original if the trash is unavailable.",
+              "warning", true));
+  }
+
+  auto ack = new QCheckBox("I’ve reviewed these files.", d);
+  stamp(ack, "file-review-confirm");
+  QCheckBox *keep = nullptr;
+  if (!restore) {
+    auto data = card(body);
+    if (!profile.isEmpty()) {
+      keep = new QCheckBox("Keep settings and data", d);
+      keep->setChecked(true);
+      stamp(keep, "keep-profile");
+      data->addWidget(keep);
+      auto hint =
+          label("These files will stay in place for the next installation.",
+                "meta", true);
+      data->addWidget(hint);
+      addFiles(data, profile);
+      connect(keep, &QCheckBox::toggled, hint, [hint, ack](bool checked) {
+        ack->setChecked(false);
+        hint->setText(
+            checked
+                ? "These files will stay in place for the next installation."
+                : "These files will move into the backup. Other files stay in "
+                  "place.");
+      });
+    } else {
+      data->addWidget(label("Keep settings and data", "strong"));
+      data->addWidget(label(val(obj, "locked"), "meta", true));
+    }
+    data->addWidget(
+        label("Verity keeps your update choices and history.", "small", true));
+  }
+  auto recovery = card(body);
+  field(recovery, "Backup", val(obj, "backup"));
+  auto payloadSize = [](const QJsonArray &parts) {
+    qint64 size = 0;
+    for (const auto &part : parts)
+      size += part.toObject()["size"].toInteger();
+    return size;
+  };
+  auto sizeLabel = label("", "small", true);
+  auto updateSize = [sizeLabel, required = payloadSize(files),
+                     optional = payloadSize(profile)](bool keepData) {
+    sizeLabel->setText("Backup size · " +
+                       bytes(required + (keepData ? 0 : optional)));
+  };
+  updateSize(true);
+  if (keep)
+    connect(keep, &QCheckBox::toggled, sizeLabel, updateSize);
+  recovery->addWidget(sizeLabel);
+  recovery->addWidget(label(
+      restore ? "Verity will verify the backup again and move the files back. "
+                "Existing files are never overwritten."
+      : gear  ? "Find the saved AppImage in History → Backups. Use Gear Lever "
+                "to integrate it again."
+              : "Restore from History → Backups. The backup still uses disk "
+                "space and stays there until restored or removed manually.",
+      "meta", true));
+  l->addWidget(ack);
+  auto actions = line(nullptr, 0, 8);
+  auto cancel = button("Cancel", "", "", "Cancel " + action.toLower(),
+                       [d] { d->reject(); });
+  auto approve =
+      button(action, "", restore ? "primary" : "warning",
+             "Confirm " + action.toLower() + " of " + app,
+             [this, d, ack, keep, token, restore, action, app] {
+               QJsonObject request{{"cmd", action.toLower()}, {"token", token}};
+               if (!restore)
+                 request["archive_profile"] = keep && !keep->isChecked();
+               if (!ack->isChecked() || !send(request))
+                 return;
+               d->accept();
+               working = true;
+               canCancel = false;
+               updateTray();
+               refreshViews();
+               showProgress({{"title", action + " progress"},
+                             {"app", app},
+                             {"phase", restore ? "Verifying backup…"
+                                               : "Verifying installation…"},
+                             {"cancellable", false}});
+             });
+  approve->setEnabled(false);
+  connect(ack, &QCheckBox::toggled, approve, &QWidget::setEnabled);
+  actions->addWidget(cancel);
+  actions->addStretch();
+  actions->addWidget(approve);
+  l->addLayout(actions);
+  present(d);
+  cancel->setFocus();
+}
+
+void Shell::showBackups(const QJsonObject &obj) {
+  if (popup || working || quitting)
+    return;
+  auto entries = obj["entries"].toArray();
+  const bool skipped = obj["skipped"].toInt() > 0;
+  auto d = dialog("Uninstall backups", 580);
+  auto l = column(d, 16, 12);
+  heading(l, "verity", "Uninstall backups",
+          "Clearing history leaves these files in place.");
+  if (entries.isEmpty() && !skipped) {
+    l->addWidget(
+        label("There are no uninstall backups on this device.", "meta", true));
+  } else {
+    d->setProperty("suggestedHeight", 450);
+    auto body = detailsArea(l, "Available uninstall backups");
+    if (skipped)
+      body->addWidget(label("Some records could not be listed. Open the "
+                            "backups folder to inspect them.",
+                            "warning", true));
+    for (const auto &v : entries) {
+      auto entry = v.toObject();
+      const auto id = val(entry, "id"), app = val(entry, "app");
+      const bool gear = entry["gear"].toBool(),
+                 complete = entry["complete"].toBool();
+      auto details = card(body);
+      auto top = line(nullptr, 0, 8);
+      top->addWidget(art(app.toLower(), 28));
+      top->addWidget(label(app + " · " + val(entry, "version"), "h", true), 1);
+      top->addWidget(label(when(entry["at"].toInteger()), "small", true));
+      details->addLayout(top);
+      field(details, "Original", val(entry, "original"));
+      field(details, "Backup size", bytes(entry["size"].toInteger()));
+      details->addWidget(label(
+          !complete
+              ? "Some files are missing. Check the original and backup folders."
+          : gear ? "Use Gear Lever to integrate the saved AppImage again."
+          : entry["data"].toBool() ? "Includes settings or application data."
+                                   : "Settings and data were kept in place.",
+          complete ? "meta" : "warning", true));
+      auto actions = line(nullptr, 0, 6);
+      actions->addWidget(button("Open folder", "folder", "quiet",
+                                "Open " + app + " backup folder",
+                                [this, id] { command("openBackup", id); }));
+      actions->addStretch();
+      if (complete)
+        actions->addWidget(
+            button(gear ? "Gear Lever" : "Restore…", gear ? "external" : "",
+                   gear ? "" : "primary",
+                   gear ? "Open Gear Lever" : "Review restore of " + app,
+                   [this, d, id, gear] {
+                     d->accept();
+                     if (gear)
+                       command("openGearLever");
+                     else
+                       command("reviewRestore", id);
+                   }));
+      details->addLayout(actions);
+    }
+  }
+  auto actions = line(nullptr, 0, 6);
+  if (!entries.isEmpty() || skipped)
+    actions->addWidget(button("All backups", "folder", "quiet",
+                              "Open all backups in the file manager", [this] {
+                                send({{"cmd", "openBackup"}, {"id", ""}});
+                              }));
+  actions->addStretch();
+  actions->addWidget(
+      button("Close", "", "", "Close backups", [d] { d->reject(); }));
+  l->addLayout(actions);
+  present(d);
+}
+
 void Shell::review(const QJsonObject &obj) {
   auto token = obj["token"];
   auto choices = obj["choices"].toArray();
@@ -844,8 +1075,8 @@ void Shell::review(const QJsonObject &obj) {
           restart && choices.size() > 1
               ? "Close the other apps first. Verity updates last, then reopens "
                 "the application manager."
-          : restart ? "Verity will close after verification and reopen the "
-                      "application manager with your current settings."
+          : restart   ? "Verity will close after verification and reopen the "
+                        "application manager with your current settings."
           : migration ? "Reuse the current settings. Removal of the original "
                         "copy requires separate approval."
           : install
@@ -1030,7 +1261,7 @@ void Shell::review(const QJsonObject &obj) {
 
 void Shell::showProgress(const QJsonObject &obj) {
   if (!progress || !popup) {
-    auto d = dialog("Installation progress", 448);
+    auto d = dialog(val(obj, "title", "Installation progress"), 448);
     auto l = column(d, 18, 15);
     auto row = line(nullptr, 0, 12);
     row->addWidget(art("verity", 34));
@@ -1039,7 +1270,7 @@ void Shell::showProgress(const QJsonObject &obj) {
     l->addLayout(row);
     progress = new QProgressBar;
     progress->setTextVisible(false);
-    progress->setAccessibleName("Download progress");
+    progress->setAccessibleName(val(obj, "title", "Download progress"));
     l->addWidget(progress);
     auto actions = line(nullptr, 0, 8);
     actions->addStretch();
@@ -1096,10 +1327,11 @@ void Shell::complete(const QJsonObject &obj) {
   if (quitting)
     return;
   auto entries = obj["entries"].toArray();
-  auto d = dialog("Installation results", 495);
+  auto title = val(obj, "title", "Installation results");
+  auto d = dialog(title, 495);
   d->setProperty("suggestedHeight", entries.size() > 1 ? 500 : 335);
   auto l = column(d, 16, 14);
-  l->addWidget(label("Installation results", "brand"));
+  l->addWidget(label(title, "brand"));
   auto body = detailsArea(l, "Results");
   if (entries.isEmpty())
     body->addWidget(label(
@@ -1139,6 +1371,13 @@ void Shell::complete(const QJsonObject &obj) {
     field(info, "Detected", val(e, "observed"));
     info->addWidget(label(val(e, "integrity"), "strong", true));
     info->addWidget(selectable(val(e, "message"), "meta"));
+    if (outcome == "Uninstalled")
+      info->addWidget(button("Backups", "folder", "quiet", "Uninstall backups",
+                             [this, d] {
+                               d->accept();
+                               command("backups");
+                             }),
+                      0, Qt::AlignLeft);
     if (!val(obj, "migrated").isEmpty())
       for (auto item : state.value("rows").toArray()) {
         auto source = item.toObject();

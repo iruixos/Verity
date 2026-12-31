@@ -1,3 +1,13 @@
+# Verity 0.1.4
+
+30 December 2026 · Linux x86-64
+
+- Uninstall an eligible LinkWatch, Vocum or DiskLens AppImage from its details. Review the exact files and backup size. Keep settings by default or include the listed private profile in the backup.
+- Restore verified files from **History → Backups** without overwriting newer files. Clearing History leaves backups available. Gear Lever controls removal and reintegration of its own entries.
+- New profiles start in Spectrum with Purple trim. Existing theme and accent choices carry over. Verity’s own tray, window and notification artwork follows the selected appearance.
+- Keep mouse and assistive technology button presses active when the application list refreshes.
+- Recognise the signed Verity 0.1.3 AppImage offline.
+
 # Verity 0.1.3
 
 29 December 2026 · Linux x86-64

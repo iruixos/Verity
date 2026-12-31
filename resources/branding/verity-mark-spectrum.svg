@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Verity · Spectrum</title>
+  <desc>The Verity mark in the four colours of iruixos Plasma Spectrum.</desc>
+  <defs>
+    <linearGradient id="spectrum" gradientUnits="userSpaceOnUse" x1="14" y1="50" x2="94" y2="50">
+      <stop offset="0" stop-color="#f15c22"/>
+      <stop offset="0.387527" stop-color="#ea0d8c"/>
+      <stop offset="0.688354" stop-color="#812a8f"/>
+      <stop offset="1" stop-color="#1c9ad7"/>
+    </linearGradient>
+  </defs>
+  <path d="M14 22 L39 79 L49 57 L33 22 Z" fill="url(#spectrum)"/>
+  <path d="M45 44 L57 56 L82 18 L94 18 L59 80 L51 65 Z" fill="url(#spectrum)"/>
+</svg>

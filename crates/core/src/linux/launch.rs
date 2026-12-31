@@ -21,11 +21,13 @@ pub fn reveal(i: &Instance) -> Result<()> {
         .path
         .parent()
         .context("Installation location unavailable")?;
+    ensure!(i.method != Method::Flatpak, "Use your Flatpak manager.");
+    reveal_directory(parent)
+}
+
+pub(crate) fn reveal_directory(parent: &Path) -> Result<()> {
     ensure!(
-        i.method != Method::Flatpak
-            && crate::state::valid_path(parent)
-            && parent.canonicalize()? == parent
-            && parent.is_dir(),
+        crate::state::valid_path(parent) && parent.canonicalize()? == parent && parent.is_dir(),
         "Open the installation directory in your file manager."
     );
     let mut cmd = host_command("/usr/bin/xdg-open");

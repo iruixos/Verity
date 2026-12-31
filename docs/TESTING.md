@@ -73,7 +73,7 @@ This exercise checks that Applications, About and the panel fit at normal size w
 
 Use a dedicated offline test root or VM. For X11 provide Xvfb, Openbox, xdotool, X11 utilities and trayer or stalonetray. In that root, set `VERITY_ISOLATED_X11=1` and run `python3 -IB tests/x11.py /absolute/path/to/verity --edge bottom`. Repeat with top, left, right and none. Pass the absolute AppImage path to test extraction. In a guest with real FUSE use `--fuse` to require and observe a mount.
 
-For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.3-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
+For KWin 6, use an isolated KDE test environment with kded6, the StatusNotifierWatcher module, D-Bus, AT-SPI, dbus-python, PyGObject and Qt tools. Include `kdialog` for the foreground test. Run `bash tests/wayland.sh /new/log/directory /absolute/path/to/verity /absolute/path/to/Verity-0.1.4-x86_64.AppImage`. Set `VERITY_TEST_FRACTIONAL=1` for the fractional scaling scenario and `VERITY_IDLE_SECONDS=60` for a one-minute hidden sample per build. The harness creates its own home, runtime directory, bus and two virtual outputs. It checks the actual watcher with a test host, disabled menu events, pixmaps, pause actions and KWin-reported frame geometry at two activation points. A foreground regression test places a different process with “Verity” in its title above the visible manager, forwards `--manager` and confirms the original PID becomes active. A separate full Plasma session exercised each panel edge and the application icon. On X11 the trayer test checks clearance as well as visibility. Timings are described in the [architecture decision](ARCHITECTURE.md).
 
 The AppImage pass also points a temporary login shortcut at a missing file in the test home. It checks Cancel, session dismissal, reviewed repair, reviewed opt-out and the ordinary startup switch. The Rust tests cover stale entries, changed settings, symlinks and a changed running AppImage. The desktop-entry test validates native desktop actions and the portable launcher separately.
 
@@ -85,7 +85,24 @@ Run `bash tests/launch.sh /absolute/path/to/ui-test-binary /absolute/path/to/Lin
 
 The separate Plasma exercise used an offline process namespace, temporary home, KWin’s virtual output, AT-SPI and signed LinkWatch 1.1.2 system-Qt, DiskLens 1.1.1 and Vocum 1.3.0 Beta 16 system-libraries AppImages. Each Show action had to return focus to the original window with the same PID. Terminating each private process restored Launch. Repeating the trial with all three executables started outside Verity exercised external discovery. Closing just DiskLens’s first-run dialog kept it marked running. Closing its main window restored Launch. These trials exercise process handling and window focus. They do not certify the apps' hardware features.
 
-## 0.1.3 appearance and notification coverage
+## Uninstall and restore
+
+Use the private profile, signed companion fixtures and UI test build above. The test must have a temporary home, an isolated process namespace and no other copies of the apps running.
+
+```sh
+cargo test --locked -p verity-core --lib -- uninstall file_reviews
+cargo test --locked -p verity-core --test rehearse -- --ignored authenticated_uninstall_and_restore --nocapture
+python3 -IB tests/ui.py target/debug/verity "$shots/uninstall" --fixtures "$VERITY_TEST_ARTIFACTS" --uninstall --spectrum --screen 1440x1000
+python3 -IB tests/gear.py --uninstall
+```
+
+Use `VERITY_TEST_UNINSTALL=/path/to/fixtures bash tests/wayland.sh /new/log/directory /absolute/path/to/Verity-0.1.4-x86_64.AppImage` for the release binary in a private KWin environment. This drives the real controls through AT-SPI and restarts between uninstall and restore. The offscreen driver also forces an inventory refresh between mouse press and release, then repeats with an animated button press. Include the system-Qt LinkWatch 1.1.2 image and its publisher proof in `LinkWatch/` inside the fixture directory.
+
+Test all three companions with their profiles retained and archived. Reopen local state offline and verify application, menu, icon, settings, both LinkWatch databases and sidecars where applicable. Test stale consent, active locks, another copy, edited or shared launchers, tampered records, changed bytes, an occupied destination and failure after earlier successful moves. Clearing History must preserve the backup. The Gear Lever scenario checks that ambiguous duplicates are refused, the manager performs removal and a verified private copy remains.
+
+## Appearance and notification coverage
+
+An absent settings file starts in Spectrum with Purple trim. Check existing System, Light, Dark and Spectrum profiles, including an older file missing the theme field. Run the KWin test above both normally and with `VERITY_TEST_SPECTRUM=1`. Check notification pixels, tray artwork, theme switches, original artwork restoration and the steady warning badge.
 
 `make check` measures theme contrast, including all five Spectrum accents, the gradient buttons and progress indicator. The regular offscreen driver opens the Appearance menu, selects each named accent, switches away and back, and captures the tray, manager, About and restart dialogs. Run the layout and alert cases in Spectrum as well.
 

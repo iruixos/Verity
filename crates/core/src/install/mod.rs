@@ -4,6 +4,7 @@ mod commit;
 mod handoff;
 pub mod migration;
 pub mod restart;
+pub mod uninstall;
 use crate::{
     catalog::App,
     github::{self, Github, Transport},

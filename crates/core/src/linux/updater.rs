@@ -106,6 +106,11 @@ fn check(state: State, target: &Image, selected: bool) -> Result<()> {
 pub fn check_updater(dest: &Path, target: &Image) -> Result<()> {
     inspect(dest, target, false)
 }
+// Uninstall/restore an existing build, including an intentional downgrade.
+// Pending trials, conflicts and failed builds still require review.
+pub(crate) fn check_current(dest: &Path, image: &Image) -> Result<()> {
+    inspect(dest, image, true)
+}
 pub(crate) fn check_plan(p: &crate::plan::Plan) -> Result<()> {
     inspect(&p.destination, &p.image, p.selected())
 }

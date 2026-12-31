@@ -168,7 +168,7 @@ QPushButton, QComboBox, QLineEdit { background: @raised; padding: 6px 10px; bord
 QPushButton { font-weight: 590; }
 QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.8,stop:0 #aa2267,stop:1 #ac4028); color: white; border: 1px solid #bd475e; }
 QPushButton#primary:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:0.8,stop:0 #be2373,stop:1 #b44529); }
-QPushButton#primary:disabled, QPushButton:disabled { color: @secondary; background: @panel; border-color: @line; }
+QPushButton#primary:disabled, QPushButton#warning:disabled, QPushButton:disabled { color: @secondary; background: @panel; border-color: @line; }
 QPushButton#icon, QPushButton#quiet, QPushButton#name, QPushButton#nav, QPushButton#filter { background: transparent; color: @secondary; border: 1px solid transparent; }
 QPushButton#nav, QPushButton#selected { font-size: 13px; font-weight: 530; border: 2px solid transparent; padding: 8px 9px; text-align:left; }
 QPushButton#selected { background: @raised; border-left: 2px solid #ef2996; color: @text; }
@@ -487,12 +487,16 @@ QLabel *appHeading(const QString &name, const QString &role) {
       px(app->fontMetrics().horizontalAdvance("LinkWatch") + 2));
   return app;
 }
+static QString markPath() {
+  return isSpectrum() ? QStringLiteral(":/verity-mark-spectrum.svg")
+                      : QStringLiteral(":/verity-mark.svg");
+}
 QLabel *art(const QString &name, int size) {
   auto l = label("");
   size = px(size);
   l->setFixedSize(size, size);
   const auto path =
-      name == "verity" ? ":/verity-mark.svg" : ":/" + name + ".svg";
+      name == "verity" ? markPath() : ":/" + name + ".svg";
   l->setPixmap(QIcon(path).pixmap(QSize(size, size), qApp->devicePixelRatio()));
   l->setAlignment(Qt::AlignCenter);
   return l;
@@ -516,10 +520,10 @@ QIcon glyph(const QString &name, const QString &color) {
 }
 QIcon trayIcon(Badge badge) {
   if (badge == Badge::Normal)
-    return QIcon(":/verity-mark.svg");
+    return QIcon(markPath());
   // Composite the badge into the regular pixmap too, for hosts without
   // SNI overlays. Use shapes that remain recognisable on a 16 px panel.
-  QSvgRenderer logo(QStringLiteral(":/verity-mark.svg"));
+  QSvgRenderer logo(markPath());
   QIcon result;
   const QColor ink("#19151c");
   for (int size : {16, 22, 24, 32, 48, 64, 128}) {

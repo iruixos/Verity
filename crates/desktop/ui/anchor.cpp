@@ -260,6 +260,14 @@ struct DesktopWindows::Native {
   // Qt 6.4 doesn't transmit the application icon to a Wayland compositor.
   // Keep the SVG's immutable pixel data in anonymous memory. No app menu
   // shortcut or icon cache entry is needed just to display our title bar.
+  void clearMark() {
+    if (mark)
+      xdg_toplevel_icon_v1_destroy(mark);
+    if (pixels)
+      wl_buffer_destroy(pixels);
+    mark = nullptr;
+    pixels = nullptr;
+  }
   void windowIcon(QWindow *window) {
     if (!icons || !memory || !window->handle() ||
         window->property("verityIconSent").toBool())
@@ -355,10 +363,7 @@ struct DesktopWindows::Native {
     if (activation)
       xdg_activation_v1_destroy(activation);
 #if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
-    if (mark)
-      xdg_toplevel_icon_v1_destroy(mark);
-    if (pixels)
-      wl_buffer_destroy(pixels);
+    clearMark();
     if (icons)
       xdg_toplevel_icon_manager_v1_destroy(icons);
     if (memory)
@@ -448,6 +453,21 @@ DesktopWindows::DesktopWindows() : native(std::make_unique<Native>()) {
   }
 }
 DesktopWindows::~DesktopWindows() = default;
+
+void DesktopWindows::refreshIcons() {
+#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+  // xdg-toplevel-icon objects are immutable once applied. Replace the
+  // cached buffer and update existing windows as well as future ones.
+  if (!native->icons)
+    return;
+  native->clearMark();
+  for (auto *window : QGuiApplication::topLevelWindows()) {
+    window->setProperty("verityIconSent", false);
+    if (window->isExposed())
+      native->windowIcon(window);
+  }
+#endif
+}
 bool DesktopWindows::eventFilter(QObject *watched, QEvent *event) {
 #if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
   if (event->type() == QEvent::Expose || event->type() == QEvent::Hide) {

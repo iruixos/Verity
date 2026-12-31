@@ -1189,8 +1189,29 @@ static void exerciseSpectrum(Shell *s) {
     require(control(name) && control(name)->currentText() == option,
             name + " refreshed");
   };
+  auto verifyMark = [&](bool spectrum) {
+    auto render = [](const QIcon &icon) {
+      return icon.pixmap(64, 64).toImage();
+    };
+    const auto mark = render(
+        QIcon(spectrum ? ":/verity-mark-spectrum.svg" : ":/verity-mark.svg"));
+    require(!mark.isNull() && mark == render(qApp->windowIcon()) &&
+                mark == render(s->manager->windowIcon()) &&
+                mark == render(ui::trayIcon(ui::Badge::Normal)),
+            "theme follows window and tray icons");
+    return std::make_tuple(mark, render(ui::trayIcon(ui::Badge::Updates)),
+                           render(ui::trayIcon(ui::Badge::Attention)),
+                           render(s->tray.icon()));
+  };
   require(!control("Spectrum accent"), "no accent outside Spectrum");
+  const auto original = verifyMark(false);
   choose("Appearance", "Spectrum", "theme", "appearance-options");
+  const auto changed = verifyMark(true);
+  require(std::get<0>(changed) != std::get<0>(original) &&
+              std::get<1>(changed) != std::get<1>(original) &&
+              std::get<2>(changed) != std::get<2>(original) &&
+              std::get<3>(changed) != std::get<3>(original),
+          "all three tray states recoloured");
   auto box = control("Spectrum accent");
   require(ui::isSpectrum() && ui::isDark() && box && box->count() == 5 &&
               box->currentText() == "Purple",
@@ -1203,7 +1224,10 @@ static void exerciseSpectrum(Shell *s) {
             "Spectrum " + a.name);
     capture(s->manager, "spectrum-settings-" + a.name);
   }
+  require(verifyMark(true) == changed,
+          "Spectrum logo stays consistent for every trim");
   choose("Appearance", "Dark", "theme");
+  require(verifyMark(false) == original, "restore standard artwork");
   require(!ui::isSpectrum() && !control("Spectrum accent") && ui::isDark(),
           "return to original dark theme");
   choose("Appearance", "Spectrum", "theme");
@@ -1218,7 +1242,121 @@ static void exerciseSpectrum(Shell *s) {
   s->setting("theme", "Light");
   waitFor([&] { return !ui::isSpectrum() && !ui::isDark(); },
           "restore light palette");
-  qInfo() << "PASS Spectrum, five accents, full menus, persistence and reset";
+  require(verifyMark(false) == original, "light mode standard artwork");
+  qInfo() << "PASS Spectrum, all icons, five accents, full menus, persistence "
+             "and reset";
+}
+
+static void exerciseUninstall(Shell *s) {
+  require(QDir::homePath().startsWith("/tmp/verity-ui-") &&
+              QGuiApplication::platformName() == "offscreen",
+          "disposable removal profile");
+  using ui::val;
+  auto current = [&]() {
+    for (auto v : s->state["rows"].toArray()) {
+      auto item = v.toObject();
+      if (val(item, "app") == "LinkWatch")
+        return item;
+    }
+    return QJsonObject();
+  };
+  click(s->compact, "manager");
+  // A worker refresh during a mouse or AT-SPI press must not destroy its
+  // target.
+  auto history = find(s->manager, "nav-History");
+  require(history, "History navigation");
+  QTest::mousePress(history, Qt::LeftButton);
+  s->refreshViews();
+  require(history == find(s->manager, "nav-History"),
+          "inventory refresh interrupted a mouse press");
+  QTest::mouseRelease(history, Qt::LeftButton);
+  waitFor([&] { return find(s->manager, "Uninstall backups") != nullptr; },
+          "History after inventory refresh");
+  auto applications = find(s->manager, "nav-Applications");
+  require(applications, "Applications navigation");
+  applications->animateClick();
+  s->refreshViews();
+  waitFor(
+      [&] {
+        return find(s->manager, "details-" + val(current(), "id")) != nullptr;
+      },
+      "accessible press across an inventory refresh");
+  auto review = [&] {
+    auto row = current();
+    require(row["canUninstall"].toBool() &&
+                val(row, "location").startsWith(QDir::homePath() + "/"),
+            "managed LinkWatch");
+    click(s->manager, "details-" + val(row, "id"));
+    capture(s->popup, "uninstall-details");
+    click(s->popup, "Review uninstall of LinkWatch");
+    waitFor([&] { return s->popup && find(s->popup, "file-review-confirm"); },
+            "uninstall review");
+    auto keep = find(s->popup, "keep-profile");
+    require(keep && keep->isChecked() &&
+                !find(s->popup, "Confirm uninstall of LinkWatch")->isEnabled(),
+            "keep data by default");
+  };
+  review();
+  capture(s->popup, "uninstall");
+  click(s->popup, "file-review-confirm");
+  click(s->popup, "keep-profile");
+  require(!find(s->popup, "Confirm uninstall of LinkWatch")->isEnabled(),
+          "settings change cancels approval");
+  escape(s->popup);
+  require(QFile::exists(val(current(), "location")) &&
+              s->state["history"].toArray().isEmpty(),
+          "cancel keeps all files");
+  review();
+  click(s->popup, "keep-profile");
+  click(s->popup, "file-review-confirm");
+  capture(s->popup, "uninstall-profile");
+  click(s->popup, "Confirm uninstall of LinkWatch");
+  waitFor(
+      [&] {
+        return s->popup && !s->working &&
+               s->popup->accessibleName() == "Uninstall results";
+      },
+      "uninstall results", 30000);
+  capture(s->popup, "uninstalled");
+  require(!current()["installed"].toBool() &&
+              !QFile::exists(QDir::homePath() +
+                             "/.config/iruixos-linkwatch/settings.json"),
+          "removed managed image and opted-in settings");
+  click(s->popup, "View history");
+  click(s->manager, "Uninstall backups");
+  waitFor(
+      [&] { return s->popup && find(s->popup, "Review restore of LinkWatch"); },
+      "backup list");
+  capture(s->popup, "backups");
+  click(s->popup, "Review restore of LinkWatch");
+  waitFor([&] { return s->popup && find(s->popup, "file-review-confirm"); },
+          "restore review");
+  auto confirm = find(s->popup, "Confirm restore of LinkWatch");
+  require(confirm && !confirm->isEnabled(), "restore needs separate approval");
+  click(s->popup, "file-review-confirm");
+  capture(s->popup, "restore");
+  click(s->popup, "Confirm restore of LinkWatch");
+  waitFor(
+      [&] {
+        return s->popup && !s->working &&
+               s->popup->accessibleName() == "Restore results";
+      },
+      "restore results", 30000);
+  capture(s->popup, "restored");
+  require(current()["canLaunch"].toBool() && current()["canUninstall"].toBool(),
+          "restored installation");
+  click(s->popup, "View history");
+  capture(s->manager, "uninstall-history");
+  click(s->manager, "Uninstall backups");
+  waitFor([&] { return s->popup && find(s->popup, "Close backups"); },
+          "empty backups");
+  require(!find(s->popup, "Review restore of LinkWatch"), "consumed backup");
+  capture(s->popup, "backups-empty");
+  click(s->popup, "Close backups");
+  s->requestQuit();
+  click(s->popup, "Quit");
+  qInfo() << "PASS uninstall review, cancel, changed consent, offline restore, "
+             "accessible controls and history";
 }
 
 void runDriver(Shell *s) {
@@ -1228,6 +1366,8 @@ void runDriver(Shell *s) {
   require(exposed(), "compact launch");
   require(s->state.value("rows").toArray().size() >= 4, "catalog");
   require(!qApp->windowIcon().pixmap(48, 48).isNull(), "Verity icon");
+  if (qEnvironmentVariableIsSet("VERITY_UI_UNINSTALL"))
+    return exerciseUninstall(s);
   if (qEnvironmentVariableIsSet("VERITY_UI_ALERTS"))
     return exerciseAlerts(s);
   if (qEnvironmentVariableIsSet("VERITY_UI_LAYOUT"))

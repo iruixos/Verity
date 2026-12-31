@@ -206,7 +206,7 @@ def steady_warning(properties):
             assert any(pixels[i : i + 4] == yellow for i in range(0, len(pixels), 4))
 
 
-def notification_mark(hint):
+def notification_mark(hint, spectrum=False):
     width, height, stride, alpha, depth, channels, data = hint
     assert 64 <= width == height <= 128 and alpha and depth == 8 and channels == 4
     assert stride == width * 4 and len(data) == height * stride
@@ -216,6 +216,12 @@ def notification_mark(hint):
     assert pixels[0][3] == pixels[-1][3] == 0
     opaque = [(r, g, b) for r, g, b, a in pixels if a == 255]
     assert width * height // 8 < len(opaque) < width * height // 2
+    if spectrum:
+        # Both ends and the purple centre of the iruixos Spectrum mark.
+        assert any(b > r + 70 and g > r for r, g, b in opaque)
+        assert any(r > 220 and b < 86 for r, g, b in opaque)
+        assert any(114 < r < 165 and b > 120 and g < 68 for r, g, b in opaque)
+        return
     assert all(r >= 230 for r, g, b in opaque)
     assert any(b > g + 50 for r, g, b in opaque)
     assert any(g > b + 35 for r, g, b in opaque)
@@ -524,10 +530,12 @@ def notification_check(binary):
     cache = Path(os.environ["XDG_CACHE_HOME"], "org.iruixos.verity/github-v1.json")
     cache.parent.mkdir(parents=True, exist_ok=True)
     t = int(time.time())
+    spectrum = os.environ.get("VERITY_TEST_SPECTRUM") == "1"
     cfg.write_text(
         json.dumps(
             {
                 "theme": "Dark",
+                "spectrum": spectrum,
                 "interval": 0,
                 "notifications": True,
                 "apps": {"Verity": {"snooze_until": t + 3}},
@@ -563,7 +571,7 @@ def notification_check(binary):
             icon, title, text, actions, hints = notifications.received[0]
             assert not icon and title == "Updates available"
             assert hints["category"] == "software-update.available"
-            notification_mark(hints["image-data"])
+            notification_mark(hints["image-data"], spectrum)
             assert (
                 text == "Verity " + tag.removeprefix("release-")
                 and actions == ["default", "Open Verity"]
@@ -574,6 +582,12 @@ def notification_check(binary):
             item = call(dest, "/" + path, interface)
             props_now = item.GetAll(interface, dbus_interface=props)
             steady_warning(props_now)
+            if spectrum:
+                icons = props_now["IconPixmap"]
+                raw = bytes(max(icons, key=lambda p: p[0])[2])
+                pixels = zip(raw[0::4], raw[1::4], raw[2::4], raw[3::4])
+                assert any(a == 255 and b > r + 70 and g > r for a, r, g, b in pixels)
+                print("PASS Spectrum SNI artwork and matching notification pixels", flush=True)
             assert "needs review" in props_now["ToolTip"][3]
             for _ in range(3):
                 time.sleep(0.27)
@@ -702,6 +716,10 @@ if fixture := os.getenv("VERITY_TEST_RESTART"):
     from restart_wayland import exercise
     exercise(fixture, os.environ.get("VERITY_TEST_SCENARIO", "good"),
              items, children, desktop, find, press, until)
+elif fixtures := os.getenv("VERITY_TEST_UNINSTALL"):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from uninstall import exercise
+    exercise(sys.argv[1], Path(fixtures), items, children, desktop, find, press, until)
 elif peer_path := os.getenv("VERITY_TEST_VOCUM"):
     vocum_check(sys.argv[1], Path(peer_path).resolve(strict=True))
 else:
